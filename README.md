@@ -1,0 +1,1 @@
+# japanese-everyday-vocab
