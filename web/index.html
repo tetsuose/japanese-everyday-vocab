@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>生活日语</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <p class="eyebrow">听和说 · 日常日语</p>
+      <h1>生活日语</h1>
+    </div>
+    <p class="lead">汉字可以眼熟。要练的是读音，还有这句话怎么说、怎么听。</p>
+    <nav class="views" aria-label="页面">
+      <button type="button" data-view="study" class="is-on">学习</button>
+      <button type="button" data-view="list">词表</button>
+      <button type="button" data-view="groups">对比组</button>
+      <button type="button" data-view="about">数据说明</button>
+    </nav>
+  </header>
+
+  <section class="toolbar" id="toolbar">
+    <div class="seg" role="group" aria-label="词表规模">
+      <button type="button" data-list="core" class="is-on">生活核心</button>
+      <button type="button" data-list="extended">生活扩展</button>
+    </div>
+    <label class="search">
+      <span>搜索</span>
+      <input id="q" type="search" placeholder="汉字、假名、罗马字或中文" autocomplete="off">
+    </label>
+    <label>
+      <span>语种</span>
+      <select id="goshu">
+        <option value="">全部</option>
+        <option value="和語">和语</option>
+        <option value="漢語">汉语（音读）</option>
+        <option value="外来語">外来语</option>
+        <option value="混種語">混种语</option>
+      </select>
+    </label>
+    <label>
+      <span>英语借词</span>
+      <select id="loan">
+        <option value="hide">隐藏</option>
+        <option value="last">排到后面</option>
+        <option value="show">显示</option>
+      </select>
+    </label>
+    <label>
+      <span>进度</span>
+      <select id="status">
+        <option value="">全部</option>
+        <option value="none">还没标记</option>
+        <option value="learning">学习中</option>
+        <option value="known">认识了</option>
+        <option value="later">以后</option>
+      </select>
+    </label>
+    <label class="check">
+      <input id="drill" type="checkbox">
+      <span>遮住读音</span>
+    </label>
+    <label class="check">
+      <input id="romaji" type="checkbox">
+      <span>显示罗马字</span>
+    </label>
+  </section>
+
+  <p class="counts" id="counts"></p>
+  <p class="speech-note" id="speech-note" hidden></p>
+
+  <main id="app">
+    <p class="loading">正在读词表…</p>
+  </main>
+
+  <footer class="keys">
+    <span>← → 上一词 / 下一词</span>
+    <span>空格 读单词</span>
+    <span>Shift+空格 读例句</span>
+    <span>1 认识了</span>
+    <span>2 学习中</span>
+    <span>3 以后</span>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
