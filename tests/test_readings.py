@@ -40,6 +40,17 @@ class SpokenContext(unittest.TestCase):
         self.assertIn("学校[がっこう]", shown)
         self.assertIn("kyou wa gakkou", roma)
 
+    def test_greetings_and_frozen_topic_wa(self):
+        self.assertEqual(readings.annotate_japanese("こんにちは。")[1].split("。")[0], "konnichiwa")
+        self.assertEqual(readings.annotate_japanese("こんばんは。")[1].split("。")[0], "konbanwa")
+        self.assertIn("dewa", readings.annotate_japanese("では、また来週。")[1])
+        self.assertIn("soredewa", readings.annotate_japanese("それでは、また明日。")[1])
+        self.assertIn("matawa", readings.annotate_japanese("バス又は電車で行く。")[1])
+        self.assertIn("jitsuwa", readings.annotate_japanese("実は、今日休みたい。")[1])
+        self.assertIn("seiha", readings.annotate_japanese("全国制覇を目指す。")[1])
+        self.assertNotIn("konnichiha", readings.annotate_japanese("こんにちは。")[1])
+        self.assertNotIn("konbanha", readings.annotate_japanese("こんばんは。")[1])
+
     def test_wo_is_o_and_ha_inside_a_word_stays_ha(self):
         _, school, _ = marked("学校を休んだ。")
         self.assertIn("gakkou o yasun", school)

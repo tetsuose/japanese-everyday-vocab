@@ -12,6 +12,8 @@ Romaji is one mora per kana, for beginners checking the furigana:
 - っ doubles the next romaji consonant. A trailing っ is an apostrophe.
 - ん is n, and n' before a vowel or y. It is not rewritten as m.
 - は/へ/を as particles are wa / e / o. Elsewhere は is ha and へ is he.
+- A frozen topic は inside a conjunction, interjection, or adverb is also wa:
+  こんにちは, こんばんは, では, または, 実は. Nouns such as 制覇 stay ha.
 - づ and ぢ are zu and ji.
 """
 
@@ -304,6 +306,18 @@ def parse(text: str) -> list[Token]:
     return spoken_reading(tokens)
 
 
+# IPAdic keeps ハ on these parts of speech. Speech uses ワ. 制覇 is a noun and stays ha.
+LEXICAL_HA_POS = {"接続詞", "感動詞", "副詞"}
+
+
+def spoken_hira(surface: str, hira: str, pos: str = "") -> str:
+    if not surface or not hira or pos not in LEXICAL_HA_POS:
+        return hira
+    if surface.endswith("は") and hira.endswith("は"):
+        return hira[:-1] + "わ"
+    return hira
+
+
 def spoken_reading(tokens: list[Token]) -> list[Token]:
     for token in tokens:
         if token.pos != "助詞":
@@ -449,6 +463,66 @@ def _juppun(tokens: list[Token], index: int) -> bool:
     return True
 
 
+def _is_punct(text: str) -> bool:
+    return bool(text) and all(
+        unicodedata.category(ch).startswith("P") or ch in "、。？！?!…・「」『』（）()　 "
+        for ch in text
+    )
+
+
+def _attach_roma(segments: list[dict]) -> list[dict]:
+    for segment in segments:
+        if segment.get("roma") or _is_punct(segment.get("t") or ""):
+            continue
+        source = segment.get("r") or ("" if has_kanji(segment.get("t") or "") else kata_to_hira(segment.get("t") or ""))
+        if not source:
+            continue
+        piece = romaji(source)
+        if piece and any(ch.isalpha() for ch in piece):
+            segment["roma"] = piece
+    return segments
+
+
+def annotate_surface(surface: str, written: str, pos: str = "") -> list[dict]:
+    """One ruby/romaji unit per word. Lexicalized は stays one word and uses wa."""
+    written = kata_to_hira(written) if written else ""
+    if not surface:
+        return [{"t": ""}]
+    if _is_punct(surface) and not has_kanji(surface):
+        return [{"t": surface}]
+    spoken = spoken_hira(surface, written, pos) if written else ""
+    if spoken and written and spoken != written:
+        segment = {"t": surface}
+        if has_kanji(surface):
+            segment["r"] = spoken
+        piece = romaji(spoken)
+        if piece:
+            segment["roma"] = piece
+        return [segment]
+    if not written:
+        return [{"t": surface}]
+    return _attach_roma(_bridge_sokuon_segments(ruby_for(surface, written)))
+
+
+def _bridge_sokuon_segments(segments: list[dict]) -> list[dict]:
+    """Keep っ with the following kana so 込 is kko, not a bare っ plus ko."""
+    bridged = []
+    index = 0
+    while index < len(segments):
+        segment = segments[index]
+        nxt = segments[index + 1] if index + 1 < len(segments) else None
+        if segment.get("t") == "っ" and not segment.get("r") and nxt is not None:
+            merged = {"t": "っ" + nxt["t"]}
+            if nxt.get("r"):
+                merged["r"] = "っ" + nxt["r"]
+            bridged.append(merged)
+            index += 2
+            continue
+        bridged.append(segment)
+        index += 1
+    return bridged
+
+
 def _reading_of(token: Token) -> str:
     hira = token.hira
     if not hira or any(is_kanji(ch) for ch in hira):
@@ -535,24 +609,19 @@ def annotate_tokens(tokens: list[Token]):
         reading = _reading_of(token)
         if has_kanji(token.surface) and not reading:
             gaps.append(token.surface)
-        segments.extend(ruby_for(token.surface, reading))
-        punctuation = bool(token.surface) and (
-            unicodedata.category(token.surface[:1]).startswith("P") or token.surface in "、。？！?!…・"
-        )
-        if punctuation and not has_kanji(token.surface):
+        pieces = annotate_surface(token.surface, reading, token.pos)
+        segments.extend(pieces)
+        if _is_punct(token.surface) and not has_kanji(token.surface):
             romaji_parts.append(token.surface)
             continue
-        if reading:
-            piece_roma = romaji(reading)
-        elif has_kana(token.surface) and not has_kanji(token.surface):
-            piece_roma = romaji(kata_to_hira(token.surface))
-        else:
-            piece_roma = None
-        if piece_roma is None and (reading or has_kana(token.surface)):
+        spoken = spoken_hira(token.surface, reading, token.pos) if reading else ""
+        token_roma = romaji(spoken or reading) if (spoken or reading) else None
+        if token_roma is None and has_kana(token.surface) and not has_kanji(token.surface):
+            token_roma = romaji(kata_to_hira(token.surface))
+        if token_roma:
+            romaji_parts.append(token_roma)
+        elif reading or (has_kana(token.surface) and not has_kanji(token.surface)):
             gaps.append("roma:" + token.surface)
-            continue
-        if piece_roma:
-            romaji_parts.append(piece_roma)
     return segments, _join_romaji(romaji_parts), gaps
 
 
@@ -696,11 +765,13 @@ def annotate_mixed(text: str, lexicon: set[str], readings: dict[str, str] | None
             gaps.append(token.surface)
             segments.append({"t": token.surface})
             continue
-        segments.extend(ruby_for(token.surface, reading))
-        piece = romaji(reading) if reading else romaji(kata_to_hira(token.surface)) if has_kana(token.surface) else None
-        if piece:
-            romaji_parts.append(piece)
-        elif token.surface in "、。？！?!":
+        pieces = annotate_surface(token.surface, reading, token.pos)
+        segments.extend(pieces)
+        spoken = spoken_hira(token.surface, reading, token.pos) if reading else ""
+        token_roma = romaji(spoken or reading) if (spoken or reading) else None
+        if token_roma:
+            romaji_parts.append(token_roma)
+        elif _is_punct(token.surface):
             romaji_parts.append(token.surface)
     return _merge_plain(segments), _join_romaji(romaji_parts), gaps
 
@@ -708,8 +779,11 @@ def annotate_mixed(text: str, lexicon: set[str], readings: dict[str, str] | None
 def _merge_plain(segments: list[dict]) -> list[dict]:
     merged = []
     for segment in segments:
-        if merged and "r" not in segment and "r" not in merged[-1]:
-            merged[-1] = {"t": merged[-1]["t"] + segment["t"]}
+        plain = "r" not in segment and "roma" not in segment
+        previous = merged[-1] if merged else None
+        previous_plain = previous is not None and "r" not in previous and "roma" not in previous
+        if plain and previous_plain:
+            merged[-1] = {"t": previous["t"] + segment["t"]}
         else:
             merged.append(segment)
     return merged
@@ -726,7 +800,11 @@ def reading_ok(surface: str, segments: list[dict], expected_hira: str | None = N
             built.append(segment["r"])
         else:
             built.append(kata_to_hira(segment["t"]))
-    return "".join(built) == kata_to_hira(expected_hira)
+    expected = kata_to_hira(expected_hira)
+    built_text = "".join(built)
+    if built_text == expected:
+        return True
+    return expected.endswith("は") and built_text == expected[:-1] + "わ"
 
 
 def _reading_lexicon(data: dict) -> dict[str, str]:
@@ -756,22 +834,28 @@ def annotate_vocab(data: dict) -> list[str]:
     gaps = []
     for word in data["words"]:
         hira = kata_to_hira(word["kana"])
-        word["ruby"] = ruby_for(word["word"], hira)
-        word["romaji"] = romaji(hira) or word.get("romaji") or ""
+        head_tokens = parse(word["word"])
+        head_pos = head_tokens[0].pos if len(head_tokens) == 1 and head_tokens[0].surface == word["word"] else ""
+        word["ruby"] = annotate_surface(word["word"], hira, head_pos)
+        word["romaji"] = romaji(spoken_hira(word["word"], hira, head_pos)) or romaji(hira) or word.get("romaji") or ""
         if not reading_ok(word["word"], word["ruby"], hira) or not word["romaji"]:
             gaps.append(f"word:{word['id']}:{word['word']}")
         if has_kanji(word["word"]) and not any(segment.get("r") for segment in word["ruby"]):
             gaps.append(f"word-ruby:{word['id']}:{word['word']}")
         alts = []
         for alt in word.get("kanaAlt") or []:
-            alts.append(romaji(kata_to_hira(alt)) or "")
+            alt_tokens = parse(alt)
+            alt_pos = alt_tokens[0].pos if len(alt_tokens) == 1 and alt_tokens[0].surface == alt else ""
+            alts.append(romaji(spoken_hira(alt, kata_to_hira(alt), alt_pos)) or "")
         if alts:
             word["kanaAltRomaji"] = alts
             if any(not item for item in alts):
                 gaps.append(f"kanaAlt:{word['id']}")
         kanji_ruby = []
         for alt in word.get("kanjiAlt") or []:
-            pieces = ruby_for(alt, hira)
+            alt_tokens = parse(alt)
+            alt_pos = alt_tokens[0].pos if len(alt_tokens) == 1 and alt_tokens[0].surface == alt else ""
+            pieces = annotate_surface(alt, hira, alt_pos)
             if not reading_ok(alt, pieces, hira):
                 pieces = [{"t": alt}]
                 gaps.append(f"kanjiAlt:{word['id']}:{alt}")
@@ -808,6 +892,7 @@ def annotate_vocab(data: dict) -> list[str]:
         "furigana": "dictionary kana for headwords; MeCab IPAdic for sentences, with spoken overrides",
         "romaji": "mora Hepburn: ou/oo/ei stay split, choonpu repeats a vowel, sokuon doubles, ん is n or n'",
         "particles": {"は": "わ", "へ": "え", "を": "お"},
+        "lexicalWa": "こんにちは、こんばんは、では、または、実は and the same part-of-speech pattern",
     }
     return gaps
 

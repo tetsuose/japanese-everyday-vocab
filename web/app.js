@@ -82,6 +82,18 @@ function activeDeck() {
   return filtered();
 }
 
+function studyDeck() {
+  const progress = loadProgress();
+  return state.data.words.filter((word) => {
+    if (!inList(word)) return false;
+    if (state.goshu && word.goshu !== state.goshu) return false;
+    if (state.loan === "hide" && word.englishLoan) return false;
+    if (state.status === "none" && progress[word.id]) return false;
+    if (state.status && state.status !== "none" && progress[word.id] !== state.status) return false;
+    return true;
+  }).sort((a, b) => a.rank - b.rank);
+}
+
 function filtered() {
   const progress = loadProgress();
   const q = state.q.trim().toLowerCase();
@@ -186,31 +198,28 @@ function readingVisible(scope) {
   return state.showReading;
 }
 
-function rubyHtml(segments, visible) {
+function yomiHtml(segments, visible) {
   if (!Array.isArray(segments) || !segments.length) return "";
   return segments.map((segment) => {
-    const text = esc(segment.t);
-    if (visible && segment.r) return `<ruby>${text}<rt>${esc(segment.r)}</rt></ruby>`;
-    return text;
+    const base = esc(segment.t);
+    if (!segment.roma && !segment.r) return `<span class="plain">${base}</span>`;
+    if (!visible) return `<span class="yomi"><span class="base">${base}</span></span>`;
+    const kana = segment.r ? `<span class="kana">${esc(segment.r)}</span>` : "";
+    const roma = segment.roma ? `<span class="roma">${esc(segment.roma)}</span>` : "";
+    return `<span class="yomi">${roma}${kana}<span class="base">${base}</span></span>`;
   }).join("");
-}
-
-function romajiLine(text, visible) {
-  if (!visible || !text) return "";
-  return `<span class="romaji">${esc(text)}</span>`;
 }
 
 function readingHtml(word) {
   if (state.drill && !state.revealed) {
     return `<p class="reading"><span class="mask">读音</span> <button type="button" class="btn" data-reveal>看读音</button></p>`;
   }
-  if (!readingVisible("card")) return "";
+  if (!readingVisible("card") || !(word.kanaAlt || []).length) return "";
   const alts = (word.kanaAlt || []).map((kana, index) => {
     const roma = (word.kanaAltRomaji || [])[index];
     return `${esc(kana)}${roma ? ` ${esc(roma)}` : ""}`;
   });
-  const alt = alts.length ? `<small>也说 ${alts.join(" / ")}</small>` : "";
-  return `<p class="reading">${esc(word.kana)}${romajiLine(word.romaji, true)}${alt}</p>`;
+  return `<p class="reading"><small>也说 ${alts.join(" / ")}</small></p>`;
 }
 
 function headHtml(word) {
@@ -219,7 +228,7 @@ function headHtml(word) {
     return `<p class="headword"><span class="mask">词</span></p>`;
   }
   const visible = readingVisible("card");
-  const body = word.ruby ? rubyHtml(word.ruby, visible) : esc(word.word);
+  const body = word.ruby ? yomiHtml(word.ruby, visible) : esc(word.word);
   return `<h2 class="headword">${body}</h2>`;
 }
 
@@ -238,12 +247,12 @@ function cardHtml(word, rows) {
         <span class="tag">${esc(word.goshu)}</span>
         <span class="tag">${esc(word.posLabel || "")}</span>
         ${word.englishLoan ? `<span class="tag loan">英语读音${word.wasei ? " · 和制" : ""}</span>` : ""}
-        ${(word.kanjiAlt || []).map((alt, index) => `<span class="tag">也写 ${word.kanjiAltRuby && word.kanjiAltRuby[index] ? rubyHtml(word.kanjiAltRuby[index], visible) : esc(alt)}</span>`).join("")}
+        ${(word.kanjiAlt || []).map((alt, index) => `<span class="tag">也写 ${word.kanjiAltRuby && word.kanjiAltRuby[index] ? yomiHtml(word.kanjiAltRuby[index], visible) : esc(alt)}</span>`).join("")}
       </div>
       ${headHtml(word)}
       ${readingHtml(word)}
       <p class="gloss">${state.drill && !state.revealed ? "" : esc(word.gloss)}</p>
-      ${word.note ? `<p class="note">${word.noteRuby ? rubyHtml(word.noteRuby, visible) : esc(word.note)}${romajiLine(word.noteRomaji, visible)}</p>` : ""}
+      ${word.note ? `<p class="note">${word.noteRuby ? yomiHtml(word.noteRuby, visible) : esc(word.note)}</p>` : ""}
       <div class="audio-row">
         <button type="button" class="btn primary" data-say="word">读单词</button>
         <button type="button" class="btn" data-say="word-slow">慢一点</button>
@@ -251,15 +260,14 @@ function cardHtml(word, rows) {
         <button type="button" class="btn" data-say="sentence-slow">例句慢读</button>
       </div>
       <div class="example">
-        <p class="ja">${word.example.ruby ? rubyHtml(word.example.ruby, visible) : esc(word.example.ja)}</p>
-        ${visible && word.example.romaji ? `<p class="romaji">${esc(word.example.romaji)}</p>` : ""}
+        <p class="ja">${word.example.ruby ? yomiHtml(word.example.ruby, visible) : esc(word.example.ja)}</p>
         <p class="zh">${esc(word.example.zh)}</p>
       </div>
       ${related.length ? `<div class="related"><h2>一起记</h2><div class="rel">${related.map((item) => `
-        <button type="button" data-jump="${esc(item.id)}"><b>${item.ruby ? rubyHtml(item.ruby, visible) : esc(item.word)}</b><span>${visible ? `${esc(item.kana)} ${esc(item.romaji || "")} · ` : ""}${esc(item.gloss)}</span></button>
+        <button type="button" data-jump="${esc(item.id)}"><b>${item.ruby ? yomiHtml(item.ruby, visible) : esc(item.word)}</b><span>${esc(item.gloss)}</span></button>
       `).join("")}</div></div>` : ""}
       ${groups.length ? `<div class="related"><h2>对比组</h2><div class="rel">${groups.map((group) => `
-        <button type="button" data-group="${esc(group.id)}"><b>${group.titleRuby ? rubyHtml(group.titleRuby, visible) : esc(group.title)}</b><span>整组一起看</span></button>
+        <button type="button" data-group="${esc(group.id)}"><b>${group.titleRuby ? yomiHtml(group.titleRuby, visible) : esc(group.title)}</b><span>整组一起看</span></button>
       `).join("")}</div></div>` : ""}
       <div class="status-row">
         <button type="button" data-set="known" class="${status === "known" ? "is-on" : ""}">认识了</button>
@@ -364,7 +372,7 @@ function renderList() {
       ${shown.map((word) => `
         <button type="button" class="row" data-open="${esc(word.id)}">
           <span class="rank">#${word.rank}</span>
-          <span class="w">${word.ruby ? rubyHtml(word.ruby, readingVisible("list")) : esc(word.word)}${readingVisible("list") ? ` <small>${esc(word.kana)} ${esc(word.romaji || "")}</small>` : ""}</span>
+          <span class="w">${word.ruby ? yomiHtml(word.ruby, readingVisible("list")) : esc(word.word)}</span>
           <span class="g">${esc(word.gloss)}</span>
           <span class="tags">${esc(word.goshu)}${word.englishLoan ? " · 英语读音" : ""}${progress[word.id] ? " · " + labelStatus(progress[word.id]) : ""}</span>
         </button>`).join("")}
@@ -397,15 +405,13 @@ function renderGroups() {
       app.innerHTML = `
         <section class="group-study">
           <button type="button" class="btn" id="back-groups">返回全部对比组</button>
-          <h2>${group.titleRuby ? rubyHtml(group.titleRuby, readingVisible("card")) : esc(group.title)}</h2>
+          <h2>${group.titleRuby ? yomiHtml(group.titleRuby, readingVisible("card")) : esc(group.title)}</h2>
           ${state.drill && !state.revealed ? `<p class="reading"><button type="button" class="btn" data-reveal>看读音</button></p>` : ""}
-          ${readingVisible("card") && group.titleRomaji ? `<p class="romaji">${esc(group.titleRomaji)}</p>` : ""}
-          <p class="note">${group.noteRuby ? rubyHtml(group.noteRuby, readingVisible("card")) : esc(group.note || "")}${romajiLine(group.noteRomaji, readingVisible("card"))}</p>
+          <p class="note">${group.noteRuby ? yomiHtml(group.noteRuby, readingVisible("card")) : esc(group.note || "")}</p>
           <div class="member-row">
             ${members.map((word) => `
               <button type="button" data-focus="${esc(word.id)}" class="${word.id === current.id ? "is-on" : ""}">
-                <b>${word.ruby ? rubyHtml(word.ruby, readingVisible("card")) : esc(word.word)}</b>
-                <span>${readingVisible("card") ? `${esc(word.kana)} ${esc(word.romaji || "")}` : ""}</span>
+                <b>${word.ruby ? yomiHtml(word.ruby, readingVisible("card")) : esc(word.word)}</b>
               </button>`).join("")}
           </div>
           <button type="button" class="btn primary" id="play-group">按顺序读这一组</button>
@@ -432,9 +438,8 @@ function renderGroups() {
     <div class="groups">
       ${groups.map((group) => `
         <button type="button" class="group-card" data-group="${esc(group.id)}">
-          <strong>${group.titleRuby ? rubyHtml(group.titleRuby, state.showReading) : esc(group.title)}</strong>
-          ${state.showReading && group.titleRomaji ? `<p class="romaji">${esc(group.titleRomaji)}</p>` : ""}
-          <p>${group.noteRuby ? rubyHtml(group.noteRuby, state.showReading) : esc(group.note || "")}${romajiLine(group.noteRomaji, state.showReading)}</p>
+          <strong>${group.titleRuby ? yomiHtml(group.titleRuby, state.showReading) : esc(group.title)}</strong>
+          <p>${group.noteRuby ? yomiHtml(group.noteRuby, state.showReading) : esc(group.note || "")}</p>
         </button>`).join("")}
     </div>`;
   app.querySelectorAll("[data-group]").forEach((button) => {
@@ -503,6 +508,171 @@ function openGroup(id) {
   render();
 }
 
+function playUtterance(text, rate, done) {
+  const synth = window.speechSynthesis;
+  if (!text || !synth) {
+    done("error");
+    return;
+  }
+  const token = ++speechSession.token;
+  clearSpeechTimers();
+  const interrupted = Boolean(synth.speaking || synth.pending);
+  if (interrupted) synth.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  SeikatsuSpeech.prepareUtterance(utter, rate, synth.getVoices());
+  utter.onend = () => { if (token === speechSession.token) done("end"); };
+  utter.onerror = () => { if (token === speechSession.token) done("error"); };
+  const timer = window.setTimeout(() => {
+    if (token !== speechSession.token) return;
+    synth.speak(utter);
+  }, interrupted ? 50 : 0);
+  speechSession.timers.push(timer);
+}
+
+function renderQuiz() {
+  const rows = studyDeck();
+  renderCounts(rows);
+  const store = localStorage;
+  let quiz = SeikatsuQuiz.loadQuiz(store);
+  const progress = loadProgress();
+  const task = quiz.session && quiz.session.tasks[quiz.session.index];
+  const visible = state.showReading && !(state.drill && !state.revealed);
+
+  if (quiz.feedback) {
+    const word = wordById(quiz.feedback.wordId);
+    const label = quiz.feedback.kind === "teach" ? "先记住，稍后会再问" : quiz.feedback.skipped ? "已跳过，不计分" : quiz.feedback.assisted ? "这次用了辅助，不计独立通过" : quiz.feedback.correct ? "记住了" : "先记住，稍后还会再问";
+    const calm = quiz.feedback.kind === "teach" || (quiz.feedback.correct && !quiz.feedback.assisted && !quiz.feedback.skipped);
+    app.innerHTML = `
+      <article class="card quiz-card quiz-feedback">
+        <span class="pill ${calm ? "" : "miss"}">${esc(label)}</span>
+        ${word ? `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, true)}</h2><p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, true)}</p><p class="zh">${esc(word.example.zh)}</p></div>` : ""}
+        ${quiz.feedback.response ? `<p class="note">你的回答：${esc(quiz.feedback.response)}</p>` : ""}
+        <button type="button" class="btn primary" id="quiz-next">${quiz.session && quiz.session.index < quiz.session.tasks.length ? "下一题" : "今天先到这里"}</button>
+      </article>`;
+    $("quiz-next").addEventListener("click", () => {
+      SeikatsuQuiz.saveQuiz(SeikatsuQuiz.clearFeedback(quiz), store);
+      render();
+    });
+    return;
+  }
+
+  if (!task) {
+    const known = Object.values(progress).filter((status) => status === "known").length;
+    app.innerHTML = `
+      <article class="card quiz-card">
+        <h2>继续学习</h2>
+        <p>先认识词，隔几张再回想意思。听音题先不看字。到期的词会排在新词前面。已经标成认识了的 ${known} 个词仍留在原来的进度里，不会被清掉。</p>
+        <button type="button" class="btn primary" id="quiz-start">${quiz.events.length ? "继续下一组" : "开始今天的检验"}</button>
+      </article>`;
+    $("quiz-start").addEventListener("click", () => {
+      const summaries = rows.map((word) => ({ id: word.id, rank: word.rank, gloss: word.gloss, posLabel: word.posLabel || "" }));
+      const next = SeikatsuQuiz.buildSession(summaries, progress, quiz, Date.now(), Date.now() >>> 0, true);
+      SeikatsuQuiz.saveQuiz(next, store);
+      state.quizHeard = "";
+      render();
+    });
+    return;
+  }
+
+  const word = wordById(task.wordId);
+  if (!word) {
+    SeikatsuQuiz.saveQuiz(SeikatsuQuiz.submitTask(quiz, task.id, { correct: null, assisted: false }), store);
+    render();
+    return;
+  }
+  const draft = quiz.draft && quiz.draft.taskId === task.id ? quiz.draft : { taskId: task.id, text: "", plays: 0, slow: false, revealed: false, fallback: false };
+  const choice = task.kind === "choice" || task.kind === "listening" || draft.fallback
+    ? SeikatsuQuiz.meaningChoices(word, rows, task.seed) : null;
+  const heard = state.quizHeard === task.id;
+  const position = `${quiz.session.index + 1} / ${quiz.session.tasks.length}`;
+  const prompt = task.kind === "teach" ? "先认识，稍后会关掉答案再问你" : task.kind === "listening" && !draft.fallback ? "先听，再选中文意思" : task.kind === "recall" && !draft.fallback ? "不看选项，写出核心意思" : "选出中文意思";
+  app.innerHTML = `
+    <article class="card quiz-card">
+      <p class="note">${esc(position)} · ${esc(prompt)}</p>
+      ${task.kind === "listening" && !draft.revealed && !draft.fallback ? "" : `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, task.kind === "listening" ? draft.revealed : visible)}</h2>`}
+      ${task.kind === "teach" ? `<p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, visible)}</p><p class="zh">${esc(word.example.zh)}</p></div>
+        <div class="audio-row">
+          <button type="button" class="btn primary" data-say="word">读单词</button>
+          <button type="button" class="btn" data-say="word-slow">慢一点</button>
+          <button type="button" class="btn" data-say="sentence">读例句</button>
+          <button type="button" class="btn" data-say="sentence-slow">例句慢读</button>
+        </div>` : ""}
+      ${task.kind === "listening" && !draft.fallback ? `<div class="listening-stage">
+        <button type="button" class="btn primary" id="quiz-play">播放</button>
+        <button type="button" class="btn" id="quiz-slow" ${draft.plays ? "" : "hidden"}>慢速听</button>
+        <p class="note" id="quiz-audio-note">${heard ? "可以作答了。" : "播放结束后才能选择。"}</p>
+      </div>` : ""}
+      ${task.kind === "recall" && !draft.fallback ? `<form class="answer-form" id="quiz-recall">
+        <input id="quiz-text" maxlength="40" autocomplete="off" placeholder="一个简短的中文意思" value="${esc(draft.text)}">
+        <button type="button" class="btn primary" id="quiz-recall-submit">提交</button>
+      </form>` : ""}
+      ${choice ? `<div class="quiz-options">${choice.options.map((option, index) => `<button type="button" data-option="${index}" ${task.kind === "listening" && !draft.fallback && !heard ? "disabled" : ""}><span>${String.fromCharCode(65 + index)}</span>${esc(option)}</button>`).join("")}</div>` : ""}
+      ${draft.fallback && draft.text ? `<p class="note">原回答已保留，这题改用选择，不算答错：${esc(draft.text)}</p>` : ""}
+      <div class="audio-row">
+        ${task.kind === "teach" ? `<button type="button" class="btn primary" id="quiz-teach">开始记忆，稍后测试</button>` : `<button type="button" class="btn" id="quiz-unknown" ${task.kind === "listening" && !draft.fallback && !heard ? "disabled" : ""}>想不起来</button>`}
+        ${task.kind !== "teach" ? `<button type="button" class="btn" id="quiz-skip">跳过</button>` : ""}
+        ${task.kind === "listening" && heard ? `<button type="button" class="btn" id="quiz-reveal">看原文</button>` : ""}
+      </div>
+    </article>`;
+
+  const persistDraft = (patch) => {
+    const current = quiz.draft && quiz.draft.taskId === task.id ? quiz.draft : draft;
+    quiz = { ...quiz, draft: { ...current, ...patch, taskId: task.id } };
+    SeikatsuQuiz.saveQuiz(quiz, store);
+    return quiz.draft;
+  };
+  const finish = (result) => {
+    const saved = quiz.draft && quiz.draft.taskId === task.id ? quiz.draft : draft;
+    const assisted = !!(saved.slow || saved.plays > 1 || saved.revealed);
+    SeikatsuQuiz.saveQuiz(SeikatsuQuiz.submitTask(quiz, task.id, { ...result, assisted: result.assisted || assisted }), store);
+    state.quizHeard = "";
+    render();
+  };
+  app.querySelectorAll("[data-say]").forEach((button) => {
+    button.addEventListener("click", () => say(word, button.dataset.say));
+  });
+  $("quiz-teach")?.addEventListener("click", () => finish({ correct: null }));
+  $("quiz-unknown")?.addEventListener("click", () => finish({ correct: false, response: draft.text }));
+  $("quiz-skip")?.addEventListener("click", () => finish({ correct: null, assisted: false }));
+  $("quiz-reveal")?.addEventListener("click", () => { persistDraft({ revealed: true }); render(); });
+  $("quiz-text")?.addEventListener("input", (event) => persistDraft({ text: event.target.value }));
+  $("quiz-recall-submit")?.addEventListener("click", () => {
+    const text = $("quiz-text").value;
+    const grade = SeikatsuQuiz.gradeRecall(word.gloss, text);
+    if (grade === "unresolved") {
+      persistDraft({ text, fallback: true });
+      render();
+      return;
+    }
+    finish({ correct: grade === "correct", kind: "recall", response: text });
+  });
+  app.querySelectorAll("[data-option]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.option);
+      finish({ correct: index === choice.correctIndex, kind: "choice", response: choice.options[index] });
+    });
+  });
+  const playLesson = (rate) => {
+    const nextDraft = persistDraft({ plays: draft.plays + 1, slow: draft.slow || rate < 1 });
+    draft.plays = nextDraft.plays;
+    draft.slow = nextDraft.slow;
+    const note = $("quiz-audio-note");
+    if (note) note.textContent = "正在播放…";
+    playUtterance(word.kana, rate, (status) => {
+      if (status !== "end") {
+        if (note) note.textContent = "播放没有成功。可以跳过，不算答错。";
+        return;
+      }
+      playUtterance(word.example.ja, rate, () => {
+        state.quizHeard = task.id;
+        render();
+      });
+    });
+  };
+  $("quiz-play")?.addEventListener("click", () => playLesson(SeikatsuSpeech.NORMAL_RATE));
+  $("quiz-slow")?.addEventListener("click", () => playLesson(SeikatsuSpeech.SLOW_RATE));
+}
+
 function renderAbout() {
   const meta = state.data.meta;
   const counts = meta.counts || {};
@@ -521,10 +691,13 @@ function renderAbout() {
       <p>词典：${esc(meta.dictionary.source)}。频率：${esc(meta.frequency.source)}。</p>
       <h2>读音怎么标</h2>
       <p>词头、例句、对比组和中文说明里的日语，默认都标平假名和罗马字。汉字上的假名是这一整词、在这句里的读法。片假名同样有罗马字。</p>
-      <p>罗马字一个假名一个音：おう是 ou，おお是 oo，えい是 ei。长音符号ー重复前面的元音，コーヒー是 koohii。促音っ把后面的辅音写两遍，学校是 gakkou；词尾的っ写成撇号，あっ是 a'。拨音ん写成 n，后面是元音或 y 时写成 n'，原因是 gen'in。助词は读 wa，へ读 e，を读 o；其他位置は是 ha，へ是 he。</p>
-      <p>「显示读音」关掉后，假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」，方便查词。中文说明里，只有能对上词典或带送假名的日语词才标读音。</p>
+      <p>读音写在对应词的正上方。有汉字时，罗马字在最上一层，平假名在中间，整词对齐，今日不会拆成两个字的字典音。假名和片假名只在上方标罗马字，コーヒー是 koohii。词和词之间会按读音长短拉开，避免盖到旁边。</p>
+      <p>罗马字一个假名一个音：おう是 ou，おお是 oo，えい是 ei。长音符号ー重复前面的元音。促音っ把后面的辅音写两遍，学校是 gakkou；词尾的っ写成撇号，あっ是 a'。拨音ん写成 n，后面是元音或 y 时写成 n'，原因是 gen'in。助词は、へ、を读 wa、e、o。问候和固定说法里的は也读 wa：こんにちは是 konnichiwa，こんばんは是 konbanwa，では、または、実は同样。名词里的は仍是 ha，制覇是 seiha。</p>
+      <p>「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。</p>
+      <h2>检验怎么学</h2>
+      <p>检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。答错会插进说明和稍后重试，重试不算独立通过。记得的间隔大约是 1、2、4、7、16、30 天，忘记则约 10 分钟后再出现。到期的词先复习，不把还没到期的词提前拉上来。已标「认识了」的词不再当新词，这个标记不会被测验清掉。</p>
       <h2>进度存在哪</h2>
-      <p>认识了、学习中、以后都写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。没有账号，也不会上传。读音开关存在另一项 ${SETTINGS_KEY}，不改进度。</p>
+      <p>认识了、学习中、以后都写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。检验队列写在 ${SeikatsuQuiz.QUIZ_KEY}，不覆盖原来的标记。读音开关存在 ${SETTINGS_KEY}。</p>
     </article>`;
 }
 
@@ -539,6 +712,7 @@ function render() {
   if (state.view === "list") renderList();
   else if (state.view === "groups") renderGroups();
   else if (state.view === "about") renderAbout();
+  else if (state.view === "quiz") renderQuiz();
   else renderStudy();
   saveSettings();
 }

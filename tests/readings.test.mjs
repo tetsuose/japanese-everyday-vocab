@@ -75,6 +75,13 @@ test("known readings stay contextual", () => {
   assert.equal(byWord.get("原因").romaji, "gen'in");
   assert.equal(byWord.get("コーヒー").romaji, "koohii");
   assert.equal(byWord.get("あっ").romaji, "a'");
+  assert.equal(byWord.get("こんにちは").romaji, "konnichiwa");
+  assert.equal(byWord.get("こんばんは").romaji, "konbanwa");
+  assert.equal(byWord.get("では").romaji, "dewa");
+  assert.equal(byWord.get("制覇").romaji, "seiha");
+  assert.equal(byWord.get("コーヒー").ruby[0].roma, "koohii");
+  assert.equal(byWord.get("今日").ruby[0].roma, "kyou");
+  assert.equal(data.words.some((word) => word.romaji.includes("konnichiha") || word.example.romaji.includes("konnichiha")), false);
   assert.equal(byWord.get("見る").ruby.map((segment) => segment.r || segment.t).join(""), "みる");
   const today = byWord.get("今日").example;
   assert.match(today.romaji, /kyou wa gakkou/);
