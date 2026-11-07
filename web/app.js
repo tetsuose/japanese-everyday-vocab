@@ -203,10 +203,8 @@ function yomiHtml(segments, visible) {
   return segments.map((segment) => {
     const base = esc(segment.t);
     if (!segment.roma && !segment.r) return `<span class="plain">${base}</span>`;
-    if (!visible) return `<span class="yomi"><span class="base">${base}</span></span>`;
-    const kana = segment.r ? `<span class="kana">${esc(segment.r)}</span>` : "";
-    const roma = segment.roma ? `<span class="roma">${esc(segment.roma)}</span>` : "";
-    return `<span class="yomi">${roma}${kana}<span class="base">${base}</span></span>`;
+    if (!visible) return `<span class="yomi bare"><span class="base">${base}</span></span>`;
+    return `<span class="yomi"><span class="roma">${segment.roma ? esc(segment.roma) : ""}</span><span class="kana">${segment.r ? esc(segment.r) : ""}</span><span class="base">${base}</span></span>`;
   }).join("");
 }
 
@@ -508,6 +506,18 @@ function openGroup(id) {
   render();
 }
 
+function scheduleLine(feedback) {
+  const when = feedback.due
+    ? `${SeikatsuQuiz.reviewLabel(feedback.due, Date.now())}（${new Date(feedback.due).toLocaleString("zh-Hans", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}）`
+    : "";
+  if (!feedback.scheduled) {
+    return when
+      ? `这次不改复习时间。已安排的下次复习是${when}。打开检验页才会遇到到期的词，页面不会到点提醒。`
+      : "这次不改复习时间。打开检验页才会遇到到期的词，页面不会到点提醒。";
+  }
+  return `下次复习：${when}。到时打开检验页才会出现，页面不会到点提醒。`;
+}
+
 function playUtterance(text, rate, done) {
   const synth = window.speechSynthesis;
   if (!text || !synth) {
@@ -547,6 +557,7 @@ function renderQuiz() {
         <span class="pill ${calm ? "" : "miss"}">${esc(label)}</span>
         ${word ? `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, true)}</h2><p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, true)}</p><p class="zh">${esc(word.example.zh)}</p></div>` : ""}
         ${quiz.feedback.response ? `<p class="note">你的回答：${esc(quiz.feedback.response)}</p>` : ""}
+        <p class="note">${esc(scheduleLine(quiz.feedback))}</p>
         <button type="button" class="btn primary" id="quiz-next">${quiz.session && quiz.session.index < quiz.session.tasks.length ? "下一题" : "今天先到这里"}</button>
       </article>`;
     $("quiz-next").addEventListener("click", () => {
@@ -561,7 +572,7 @@ function renderQuiz() {
     app.innerHTML = `
       <article class="card quiz-card">
         <h2>继续学习</h2>
-        <p>先认识词，隔几张再回想意思。听音题先不看字。到期的词会排在新词前面。已经标成认识了的 ${known} 个词仍留在原来的进度里，不会被清掉。</p>
+        <p>先认识词，隔几张再回想意思。听音题先不看字。到期的词会排在新词前面。下次时间写在每题反馈上，到点后要自己再打开这一页，没有提醒。已经标成认识了的 ${known} 个词仍留在原来的进度里，不会被清掉。</p>
         <button type="button" class="btn primary" id="quiz-start">${quiz.events.length ? "继续下一组" : "开始今天的检验"}</button>
       </article>`;
     $("quiz-start").addEventListener("click", () => {
@@ -695,7 +706,7 @@ function renderAbout() {
       <p>罗马字一个假名一个音：おう是 ou，おお是 oo，えい是 ei。长音符号ー重复前面的元音。促音っ把后面的辅音写两遍，学校是 gakkou；词尾的っ写成撇号，あっ是 a'。拨音ん写成 n，后面是元音或 y 时写成 n'，原因是 gen'in。助词は、へ、を读 wa、e、o。问候和固定说法里的は也读 wa：こんにちは是 konnichiwa，こんばんは是 konbanwa，では、または、実は同样。名词里的は仍是 ha，制覇是 seiha。</p>
       <p>「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。</p>
       <h2>检验怎么学</h2>
-      <p>检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。答错会插进说明和稍后重试，重试不算独立通过。记得的间隔大约是 1、2、4、7、16、30 天，忘记则约 10 分钟后再出现。到期的词先复习，不把还没到期的词提前拉上来。已标「认识了」的词不再当新词，这个标记不会被测验清掉。</p>
+      <p>检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。独立答对后，下次间隔依次是 1、2、4、7、16、30 天。距离上次独立作答不到 12 小时，阶段不升，仍按当前这一档从现在重算。独立答错降一级，约 10 分钟后到期，并在这一组里插进说明和稍后重试；重试、慢读、重播、看原文和跳过都不改下次时间。每题反馈写着下次复习。到期的词会在你再次打开检验页时排到新词前面。页面存在这个浏览器里，不会到点提醒。已标「认识了」的词不再当新词，这个标记不会被测验清掉。</p>
       <h2>进度存在哪</h2>
       <p>认识了、学习中、以后都写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。检验队列写在 ${SeikatsuQuiz.QUIZ_KEY}，不覆盖原来的标记。读音开关存在 ${SETTINGS_KEY}。</p>
     </article>`;

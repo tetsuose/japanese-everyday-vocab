@@ -161,29 +161,42 @@ input[type="search"], select {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   vertical-align: bottom;
-  margin: 0 0.08em;
-  line-height: 1.05;
+  margin: 0 0.08em 0.12em;
+  line-height: 1;
   max-width: 100%;
 }
 .yomi .roma, .yomi .kana {
-  display: block;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: content-box;
+  width: max-content;
+  max-width: 100%;
   white-space: nowrap;
-  line-height: 1.15;
+  line-height: 1;
+  height: 1.15em;
   color: #7a4e3a;
   font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Yu Gothic", sans-serif;
   font-weight: 550;
 }
 .yomi .roma { font-size: 12px; letter-spacing: 0.01em; }
 .yomi .kana { font-size: 13px; }
+.yomi.bare .roma, .yomi.bare .kana { display: none; }
 .yomi .base { white-space: nowrap; line-height: 1.2; }
-.yomi.punct, .plain { margin: 0; }
-.plain { white-space: normal; }
+.plain {
+  margin: 0;
+  white-space: normal;
+  vertical-align: bottom;
+  line-height: 1.2;
+}
 .headword .yomi .roma { font-size: 18px; }
 .headword .yomi .kana { font-size: 22px; }
 .headword .yomi .base { font-size: 1em; }
-.example .ja .yomi .base, .note .yomi .base, .group-card .yomi .base, .group-study .note .yomi .base { font-size: 22px; }
+.example .ja .yomi .base, .note .yomi .base, .group-card .yomi .base, .group-study .note .yomi .base,
+.example .ja .plain, .note .plain, .group-card .plain, .group-study .note .plain { font-size: 22px; }
 .row .yomi .base, .member-row .yomi .base, .rel .yomi .base, .tag .yomi .base { font-size: 20px; }
 .quiz-prompt .yomi .base { font-size: clamp(36px, 8vw, 64px); }
 .quiz-prompt .yomi .roma { font-size: 16px; }
@@ -225,7 +238,7 @@ input[type="search"], select {
 }
 
 .example .ja, .note, .group-card p, .group-study .note, .quiz-prompt, .rel b, .member-row b, .row .w {
-  line-height: 1.2;
+  line-height: normal;
 }
 .example .ja {
   font-size: 22px;

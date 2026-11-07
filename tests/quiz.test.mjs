@@ -65,8 +65,48 @@ assert.equal(cursor.records[retry.wordId].meaning.passes, before);
 
 const memory = Quiz.nextMemory({ stage: 2, due: now, passes: 2, lapses: 0, lastAt: now - 1000, lastResult: true }, true, now, now - Quiz.DAY);
 assert.equal(memory.stage, 2);
+assert.equal(memory.due, now + 2 * Quiz.DAY);
 const nextDay = Quiz.nextMemory(memory, true, now + Quiz.DAY, now);
 assert.equal(nextDay.stage, 3);
+assert.equal(nextDay.due, now + Quiz.DAY + 4 * Quiz.DAY);
+
+const firstPass = Quiz.nextMemory(undefined, true, now, now);
+assert.equal(firstPass.stage, 1);
+assert.equal(firstPass.due, now + Quiz.DAY);
+assert.equal(Quiz.reviewLabel(firstPass.due, now), "约 1 天后");
+const sameHalfDay = Quiz.nextMemory(firstPass, true, now + 60 * 60 * 1000, now);
+assert.equal(sameHalfDay.stage, 1);
+assert.equal(sameHalfDay.due, now + 60 * 60 * 1000 + Quiz.DAY);
+const missed = Quiz.nextMemory({ stage: 3, due: now, passes: 3, lapses: 0, lastAt: now - 4 * Quiz.DAY, lastResult: true }, false, now, now);
+assert.equal(missed.stage, 2);
+assert.equal(missed.due, now + 600000);
+assert.equal(Quiz.reviewLabel(missed.due, now), "约 10 分钟后");
+const intervals = [1, 2, 4, 7, 16, 30];
+let cursorMemory = undefined;
+let at = now;
+intervals.forEach((days, index) => {
+  cursorMemory = Quiz.nextMemory(cursorMemory, true, at, now);
+  assert.equal(cursorMemory.stage, index + 1);
+  assert.equal(cursorMemory.due - at, days * Quiz.DAY);
+  at = cursorMemory.due;
+});
+
+const held = {
+  version: 1,
+  records: { w1: { introducedAt: now, meaning: { stage: 2, due: now + 2 * Quiz.DAY, passes: 2, lapses: 0, lastAt: now - Quiz.DAY, lastResult: true } } },
+  events: [],
+  session: { id: "s", tasks: [{ id: "t1", wordId: "w1", kind: "choice", origin: "review", seed: 1 }], index: 0 },
+  feedback: null,
+  draft: null,
+};
+const assisted = Quiz.submitTask(held, "t1", { correct: false, assisted: true, kind: "choice" }, now);
+assert.equal(assisted.feedback.scheduled, false);
+assert.equal(assisted.records.w1.meaning.due, now + 2 * Quiz.DAY);
+assert.equal(assisted.session.tasks.length, 1);
+const passed = Quiz.submitTask(held, "t1", { correct: true, kind: "choice" }, now);
+assert.equal(passed.feedback.scheduled, true);
+assert.equal(passed.records.w1.meaning.stage, 3);
+assert.equal(Quiz.reviewLabel(passed.feedback.due, now), "约 4 天后");
 
 const storage = new Map();
 const store = {

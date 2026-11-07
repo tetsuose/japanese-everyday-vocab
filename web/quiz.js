@@ -162,7 +162,7 @@ const SeikatsuQuiz = (() => {
     }
     records[task.wordId] = record;
     const tasks = session.tasks.slice();
-    if (kind !== "teach" && !task.retry && result.correct === false && tasks.length < 70) {
+    if (kind !== "teach" && !task.retry && result.correct === false && !result.assisted && tasks.length < 70) {
       tasks.splice(session.index + 1, 0, { ...task, id: `${task.id}-repair`, kind: "teach", origin: "correction", retry: true });
       const retryAt = Math.min(tasks.length, session.index + 4);
       tasks.splice(retryAt, 0, { ...task, id: `${task.id}-retry`, kind: task.kind === "listening" ? "listening" : "recall", origin: "correction", retry: true });
@@ -190,9 +190,20 @@ const SeikatsuQuiz = (() => {
         assisted: !!result.assisted,
         skipped: result.correct === null && kind !== "teach",
         response: result.response || "",
+        scheduled: measured,
+        due: record.meaning?.due ?? null,
       },
       session: { ...session, tasks, index: session.index + 1 },
     };
+  }
+
+  function reviewLabel(due, now) {
+    const gap = due - now;
+    if (!(gap > 0)) return "现在";
+    if (gap <= 20 * 60 * 1000) return "约 10 分钟后";
+    const days = Math.round(gap / DAY);
+    if (days >= 1) return `约 ${days} 天后`;
+    return `约 ${Math.max(1, Math.round(gap / 3600000))} 小时后`;
   }
 
   function clearFeedback(quiz) {
@@ -214,6 +225,7 @@ const SeikatsuQuiz = (() => {
     nextMemory,
     buildSession,
     submitTask,
+    reviewLabel,
     clearFeedback,
   };
   globalThis.SeikatsuQuiz = api;
