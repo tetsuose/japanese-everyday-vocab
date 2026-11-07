@@ -1,0 +1,83 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
+
+import readings
+
+
+def marked(text, lexicon=None):
+    segments, roma, gaps = readings.annotate_japanese(text, lexicon)
+    shown = "".join(f"{segment['t']}[{segment['r']}]" if segment.get("r") else segment["t"] for segment in segments)
+    return shown, roma, gaps
+
+
+class RomajiRules(unittest.TestCase):
+    def test_long_vowels_stay_split(self):
+        self.assertEqual(readings.romaji("きょう"), "kyou")
+        self.assertEqual(readings.romaji("おおきい"), "ookii")
+        self.assertEqual(readings.romaji("えいご"), "eigo")
+
+    def test_choonpu_sokuon_and_hatsuon(self):
+        self.assertEqual(readings.romaji("コーヒー"), "koohii")
+        self.assertEqual(readings.romaji("がっこう"), "gakkou")
+        self.assertEqual(readings.romaji("あっ"), "a'")
+        self.assertEqual(readings.romaji("げんいん"), "gen'in")
+
+    def test_headword_alignment_keeps_the_whole_word(self):
+        self.assertEqual(readings.ruby_for("今日", "きょう"), [{"t": "今日", "r": "きょう"}])
+        self.assertEqual(readings.ruby_for("見る", "みる"), [{"t": "見", "r": "み"}, {"t": "る"}])
+        self.assertIsNone(readings.romaji("漢字"))
+
+
+class SpokenContext(unittest.TestCase):
+    def test_particles_and_dictionary_words(self):
+        shown, roma, gaps = marked("今日は学校が休みです。")
+        self.assertEqual(gaps, [])
+        self.assertIn("今日[きょう]", shown)
+        self.assertIn("は[わ]", shown)
+        self.assertIn("学校[がっこう]", shown)
+        self.assertIn("kyou wa gakkou", roma)
+
+    def test_wo_is_o_and_ha_inside_a_word_stays_ha(self):
+        _, school, _ = marked("学校を休んだ。")
+        self.assertIn("gakkou o yasun", school)
+        _, flower, _ = marked("花見に行く。")
+        self.assertIn("hanami", flower)
+        self.assertNotIn("wanami", flower)
+
+    def test_counters_and_ages(self):
+        self.assertIn("hitori", marked("一人で生活している。")[1])
+        self.assertIn("mikka", marked("雨が三日続く。")[1])
+        self.assertIn("yonin", marked("四人で行く。")[1])
+        shown, roma, _ = marked("飲酒は二十歳になってからだよ。")
+        self.assertIn("二十歳[はたち]", shown)
+        self.assertIn("wa hatachi", roma)
+        self.assertIn("juu", marked("今日中は無理だ。")[1])
+
+    def test_minutes_depend_on_context(self):
+        self.assertIn("jippun", marked("家まで歩いて十分だ。")[1])
+        self.assertIn("juubun", marked("簡易な説明で十分だよ。")[1])
+        self.assertIn("nijippun", marked("二十分待った。")[1])
+        third = marked("三分の一を食べる。")[1]
+        self.assertIn("bunno", third)
+        self.assertNotIn("pun", third)
+        self.assertIn("sanpun", marked("三分待った。")[1])
+
+    def test_rendaku_and_rescue(self):
+        self.assertIn("sanbyaku", marked("三百円です。")[1])
+        shown, roma, gaps = marked("中々進まない。", {"中々": "なかなか"})
+        self.assertEqual(gaps, [])
+        self.assertIn("中々[なかなか]", shown)
+        self.assertIn("nakanaka", roma)
+
+    def test_missing_reading_is_not_invented(self):
+        segments, _roma, gaps = readings.annotate_japanese("𠮷野家に行く。")
+        bare = next(segment for segment in segments if "𠮷" in segment["t"])
+        self.assertNotIn("r", bare)
+        self.assertIn("𠮷", gaps)
+
+
+if __name__ == "__main__":
+    unittest.main()

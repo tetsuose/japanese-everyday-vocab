@@ -147,11 +147,36 @@ input[type="search"], select {
 .headword {
   font-family: "Iowan Old Style", "Palatino Linotype", "Songti SC", "Noto Serif CJK JP", "Source Han Serif SC", serif;
   font-size: clamp(48px, 8vw, 84px);
-  line-height: 1.05;
-  margin: 18px 0 0;
+  line-height: 1.15;
+  margin: 8px 0 0;
+  padding-top: 28px;
   font-weight: 560;
   letter-spacing: 0.02em;
 }
+
+ruby {
+  display: inline-block;
+  position: relative;
+  line-height: 1;
+  vertical-align: baseline;
+  text-align: center;
+}
+rt {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  white-space: nowrap;
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Yu Gothic", sans-serif;
+  font-weight: 550;
+  font-size: 12px;
+  letter-spacing: 0;
+  line-height: 1.2;
+  color: #7a4e3a;
+  pointer-events: none;
+}
+.headword rt { font-size: 18px; }
 
 .reading {
   margin: 8px 0 0;
@@ -173,6 +198,7 @@ input[type="search"], select {
 .note {
   margin: 0 0 12px;
   color: var(--muted);
+  line-height: 3.15;
 }
 
 .audio-row { margin: 12px 0 18px; }
@@ -190,7 +216,8 @@ input[type="search"], select {
 
 .example .ja {
   font-size: 22px;
-  margin: 0 0 4px;
+  line-height: 2.5;
+  margin: 0.2em 0 4px;
 }
 
 .example .zh { margin: 0; color: var(--muted); }
@@ -226,8 +253,8 @@ input[type="search"], select {
   display: grid;
   grid-template-columns: 72px 1.2fr 1.4fr auto;
   gap: 8px;
-  align-items: baseline;
-  padding: 12px 14px;
+  align-items: center;
+  padding: 14px 14px 12px;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: var(--paper-2);
@@ -235,7 +262,8 @@ input[type="search"], select {
 }
 
 .row .rank { color: var(--muted); font-variant-numeric: tabular-nums; }
-.row .w { font-size: 20px; }
+.row .w { font-size: 20px; line-height: 2.2; padding-top: 0.35em; }
+.row .w small { color: var(--muted); font-size: 13px; margin-left: 6px; }
 .row .g { color: var(--muted); }
 
 .groups {
@@ -264,8 +292,17 @@ input[type="search"], select {
   cursor: pointer;
 }
 .member-row button.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.member-row b { display: block; font-size: 18px; }
+.member-row b { display: block; font-size: 18px; line-height: 1.2; padding-top: 16px; }
 .member-row span { color: var(--muted); font-size: 12px; }
+.group-card strong, .group-study h2 { line-height: 1.8; }
+.group-card p, .group-study .note { line-height: 3.15; padding-top: 4px; }
+.rel b { display: block; font-size: 16px; line-height: 1.2; padding-top: 16px; }
+.note .romaji, .example .romaji, .group-card .romaji, .group-study > .romaji {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
 
 .about { padding: 22px 24px 8px; }
 .about p, .about li { color: var(--ink); }

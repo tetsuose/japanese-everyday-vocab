@@ -10,7 +10,7 @@ const state = {
   loan: "hide",
   status: "",
   drill: false,
-  romaji: false,
+  showReading: true,
   revealed: false,
   index: 0,
   groupId: null,
@@ -48,7 +48,7 @@ function saveSettings() {
     loan: state.loan,
     status: state.status,
     drill: state.drill,
-    romaji: state.romaji,
+    showReading: state.showReading,
     groupId: state.groupId,
     index: state.index,
   }));
@@ -67,7 +67,8 @@ function matchesQuery(word, q) {
   if (!q) return true;
   const blob = [
     word.word, word.kana, word.romaji, word.gloss, word.glossEn,
-    ...(word.kanaAlt || []), ...(word.kanjiAlt || []),
+    word.example && word.example.ja, word.example && word.example.romaji,
+    ...(word.kanaAlt || []), ...(word.kanaAltRomaji || []), ...(word.kanjiAlt || []),
   ].join(" ").toLowerCase();
   return blob.includes(q);
 }
@@ -93,10 +94,21 @@ function filtered() {
     return matchesQuery(word, q);
   });
   rows.sort((a, b) => {
+    const tier = matchTier(a, q) - matchTier(b, q);
+    if (tier) return tier;
     if (state.loan === "last" && a.englishLoan !== b.englishLoan) return a.englishLoan ? 1 : -1;
     return a.rank - b.rank;
   });
   return rows;
+}
+
+function matchTier(word, q) {
+  if (!q) return 1;
+  const fields = [word.word, word.kana, word.romaji, ...(word.kanaAlt || []), ...(word.kanjiAlt || [])]
+    .map((value) => String(value).toLowerCase());
+  if (fields.some((value) => value === q)) return 0;
+  if (fields.some((value) => value.includes(q)) || String(word.gloss || "").toLowerCase().includes(q)) return 1;
+  return 2;
 }
 
 function membership(word) {
@@ -169,13 +181,36 @@ function renderCounts(rows) {
   $("counts").textContent = `${listName}当前 ${rows.length} 词 · 认识了 ${known} · 学习中 ${learning} · 以后 ${later}`;
 }
 
+function readingVisible(scope) {
+  if (scope !== "list" && state.drill && !state.revealed) return false;
+  return state.showReading;
+}
+
+function rubyHtml(segments, visible) {
+  if (!Array.isArray(segments) || !segments.length) return "";
+  return segments.map((segment) => {
+    const text = esc(segment.t);
+    if (visible && segment.r) return `<ruby>${text}<rt>${esc(segment.r)}</rt></ruby>`;
+    return text;
+  }).join("");
+}
+
+function romajiLine(text, visible) {
+  if (!visible || !text) return "";
+  return `<span class="romaji">${esc(text)}</span>`;
+}
+
 function readingHtml(word) {
   if (state.drill && !state.revealed) {
     return `<p class="reading"><span class="mask">读音</span> <button type="button" class="btn" data-reveal>看读音</button></p>`;
   }
-  const alt = (word.kanaAlt || []).length ? `<small>也说 ${(word.kanaAlt || []).map(esc).join(" / ")}</small>` : "";
-  const roma = state.romaji ? `<span class="romaji">${esc(word.romaji || "")}</span>` : "";
-  return `<p class="reading">${esc(word.kana)}${roma}${alt}</p>`;
+  if (!readingVisible("card")) return "";
+  const alts = (word.kanaAlt || []).map((kana, index) => {
+    const roma = (word.kanaAltRomaji || [])[index];
+    return `${esc(kana)}${roma ? ` ${esc(roma)}` : ""}`;
+  });
+  const alt = alts.length ? `<small>也说 ${alts.join(" / ")}</small>` : "";
+  return `<p class="reading">${esc(word.kana)}${romajiLine(word.romaji, true)}${alt}</p>`;
 }
 
 function headHtml(word) {
@@ -183,7 +218,9 @@ function headHtml(word) {
   if (state.drill && !state.revealed && kanaOnly) {
     return `<p class="headword"><span class="mask">词</span></p>`;
   }
-  return `<h2 class="headword">${esc(word.word)}</h2>`;
+  const visible = readingVisible("card");
+  const body = word.ruby ? rubyHtml(word.ruby, visible) : esc(word.word);
+  return `<h2 class="headword">${body}</h2>`;
 }
 
 function cardHtml(word, rows) {
@@ -192,6 +229,7 @@ function cardHtml(word, rows) {
   const related = (word.related || []).map(wordById).filter(Boolean);
   const groups = (word.groups || []).map((id) => state.data.groupById.get(id)).filter(Boolean);
   const pos = rows.findIndex((item) => item.id === word.id);
+  const visible = readingVisible("card");
   return `
     <article class="card">
       <div class="meta-row">
@@ -200,12 +238,12 @@ function cardHtml(word, rows) {
         <span class="tag">${esc(word.goshu)}</span>
         <span class="tag">${esc(word.posLabel || "")}</span>
         ${word.englishLoan ? `<span class="tag loan">英语读音${word.wasei ? " · 和制" : ""}</span>` : ""}
-        ${(word.kanjiAlt || []).map((alt) => `<span class="tag">也写 ${esc(alt)}</span>`).join("")}
+        ${(word.kanjiAlt || []).map((alt, index) => `<span class="tag">也写 ${word.kanjiAltRuby && word.kanjiAltRuby[index] ? rubyHtml(word.kanjiAltRuby[index], visible) : esc(alt)}</span>`).join("")}
       </div>
       ${headHtml(word)}
       ${readingHtml(word)}
       <p class="gloss">${state.drill && !state.revealed ? "" : esc(word.gloss)}</p>
-      ${word.note ? `<p class="note">${esc(word.note)}</p>` : ""}
+      ${word.note ? `<p class="note">${word.noteRuby ? rubyHtml(word.noteRuby, visible) : esc(word.note)}${romajiLine(word.noteRomaji, visible)}</p>` : ""}
       <div class="audio-row">
         <button type="button" class="btn primary" data-say="word">读单词</button>
         <button type="button" class="btn" data-say="word-slow">慢一点</button>
@@ -213,14 +251,15 @@ function cardHtml(word, rows) {
         <button type="button" class="btn" data-say="sentence-slow">例句慢读</button>
       </div>
       <div class="example">
-        <p class="ja">${esc(word.example.ja)}</p>
+        <p class="ja">${word.example.ruby ? rubyHtml(word.example.ruby, visible) : esc(word.example.ja)}</p>
+        ${visible && word.example.romaji ? `<p class="romaji">${esc(word.example.romaji)}</p>` : ""}
         <p class="zh">${esc(word.example.zh)}</p>
       </div>
       ${related.length ? `<div class="related"><h2>一起记</h2><div class="rel">${related.map((item) => `
-        <button type="button" data-jump="${esc(item.id)}"><b>${esc(item.word)}</b><span>${esc(item.kana)} · ${esc(item.gloss)}</span></button>
+        <button type="button" data-jump="${esc(item.id)}"><b>${item.ruby ? rubyHtml(item.ruby, visible) : esc(item.word)}</b><span>${visible ? `${esc(item.kana)} ${esc(item.romaji || "")} · ` : ""}${esc(item.gloss)}</span></button>
       `).join("")}</div></div>` : ""}
       ${groups.length ? `<div class="related"><h2>对比组</h2><div class="rel">${groups.map((group) => `
-        <button type="button" data-group="${esc(group.id)}"><b>${esc(group.title)}</b><span>整组一起看</span></button>
+        <button type="button" data-group="${esc(group.id)}"><b>${group.titleRuby ? rubyHtml(group.titleRuby, visible) : esc(group.title)}</b><span>整组一起看</span></button>
       `).join("")}</div></div>` : ""}
       <div class="status-row">
         <button type="button" data-set="known" class="${status === "known" ? "is-on" : ""}">认识了</button>
@@ -247,9 +286,11 @@ function renderStudy() {
   if (state.index < 0) state.index = 0;
   const word = rows[state.index];
   app.innerHTML = cardHtml(word, rows);
-  app.querySelector("[data-reveal]")?.addEventListener("click", () => {
-    state.revealed = true;
-    render();
+  app.querySelectorAll("[data-reveal]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.revealed = true;
+      render();
+    });
   });
   app.querySelectorAll("[data-say]").forEach((button) => {
     button.addEventListener("click", () => say(word, button.dataset.say));
@@ -323,7 +364,7 @@ function renderList() {
       ${shown.map((word) => `
         <button type="button" class="row" data-open="${esc(word.id)}">
           <span class="rank">#${word.rank}</span>
-          <span class="w">${esc(word.word)} <small>${esc(word.kana)}</small></span>
+          <span class="w">${word.ruby ? rubyHtml(word.ruby, readingVisible("list")) : esc(word.word)}${readingVisible("list") ? ` <small>${esc(word.kana)} ${esc(word.romaji || "")}</small>` : ""}</span>
           <span class="g">${esc(word.gloss)}</span>
           <span class="tags">${esc(word.goshu)}${word.englishLoan ? " · 英语读音" : ""}${progress[word.id] ? " · " + labelStatus(progress[word.id]) : ""}</span>
         </button>`).join("")}
@@ -356,12 +397,15 @@ function renderGroups() {
       app.innerHTML = `
         <section class="group-study">
           <button type="button" class="btn" id="back-groups">返回全部对比组</button>
-          <h2>${esc(group.title)}</h2>
-          <p class="note">${esc(group.note || "")}</p>
+          <h2>${group.titleRuby ? rubyHtml(group.titleRuby, readingVisible("card")) : esc(group.title)}</h2>
+          ${state.drill && !state.revealed ? `<p class="reading"><button type="button" class="btn" data-reveal>看读音</button></p>` : ""}
+          ${readingVisible("card") && group.titleRomaji ? `<p class="romaji">${esc(group.titleRomaji)}</p>` : ""}
+          <p class="note">${group.noteRuby ? rubyHtml(group.noteRuby, readingVisible("card")) : esc(group.note || "")}${romajiLine(group.noteRomaji, readingVisible("card"))}</p>
           <div class="member-row">
             ${members.map((word) => `
               <button type="button" data-focus="${esc(word.id)}" class="${word.id === current.id ? "is-on" : ""}">
-                <b>${esc(word.word)}</b><span>${esc(word.kana)}</span>
+                <b>${word.ruby ? rubyHtml(word.ruby, readingVisible("card")) : esc(word.word)}</b>
+                <span>${readingVisible("card") ? `${esc(word.kana)} ${esc(word.romaji || "")}` : ""}</span>
               </button>`).join("")}
           </div>
           <button type="button" class="btn primary" id="play-group">按顺序读这一组</button>
@@ -388,8 +432,9 @@ function renderGroups() {
     <div class="groups">
       ${groups.map((group) => `
         <button type="button" class="group-card" data-group="${esc(group.id)}">
-          <strong>${esc(group.title)}</strong>
-          <p>${esc(group.note || "")}</p>
+          <strong>${group.titleRuby ? rubyHtml(group.titleRuby, state.showReading) : esc(group.title)}</strong>
+          ${state.showReading && group.titleRomaji ? `<p class="romaji">${esc(group.titleRomaji)}</p>` : ""}
+          <p>${group.noteRuby ? rubyHtml(group.noteRuby, state.showReading) : esc(group.note || "")}${romajiLine(group.noteRomaji, state.showReading)}</p>
         </button>`).join("")}
     </div>`;
   app.querySelectorAll("[data-group]").forEach((button) => {
@@ -398,9 +443,11 @@ function renderGroups() {
 }
 
 function wireCard(word, rows) {
-  app.querySelector("[data-reveal]")?.addEventListener("click", () => {
-    state.revealed = true;
-    render();
+  app.querySelectorAll("[data-reveal]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.revealed = true;
+      render();
+    });
   });
   app.querySelectorAll("[data-say]").forEach((button) => {
     button.addEventListener("click", () => say(word, button.dataset.say));
@@ -472,8 +519,12 @@ function renderAbout() {
       <h2>来源和许可</h2>
       <p>${esc(meta.attribution)}</p>
       <p>词典：${esc(meta.dictionary.source)}。频率：${esc(meta.frequency.source)}。</p>
+      <h2>读音怎么标</h2>
+      <p>词头、例句、对比组和中文说明里的日语，默认都标平假名和罗马字。汉字上的假名是这一整词、在这句里的读法。片假名同样有罗马字。</p>
+      <p>罗马字一个假名一个音：おう是 ou，おお是 oo，えい是 ei。长音符号ー重复前面的元音，コーヒー是 koohii。促音っ把后面的辅音写两遍，学校是 gakkou；词尾的っ写成撇号，あっ是 a'。拨音ん写成 n，后面是元音或 y 时写成 n'，原因是 gen'in。助词は读 wa，へ读 e，を读 o；其他位置は是 ha，へ是 he。</p>
+      <p>「显示读音」关掉后，假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」，方便查词。中文说明里，只有能对上词典或带送假名的日语词才标读音。</p>
       <h2>进度存在哪</h2>
-      <p>认识了、学习中、以后都写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。没有账号，也不会上传。</p>
+      <p>认识了、学习中、以后都写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。没有账号，也不会上传。读音开关存在另一项 ${SETTINGS_KEY}，不改进度。</p>
     </article>`;
 }
 
@@ -500,7 +551,7 @@ function syncControls() {
   $("loan").value = state.loan;
   $("status").value = state.status;
   $("drill").checked = state.drill;
-  $("romaji").checked = state.romaji;
+  $("show-reading").checked = state.showReading;
   $("q").value = state.q;
 }
 
@@ -509,6 +560,7 @@ function bind() {
     button.addEventListener("click", () => {
       state.view = button.dataset.view;
       state.listLimit = 80;
+      state.revealed = false;
       render();
     });
   });
@@ -524,6 +576,7 @@ function bind() {
     state.q = $("q").value;
     state.index = 0;
     state.listLimit = 80;
+    state.revealed = false;
     render();
   });
   for (const id of ["goshu", "loan", "status"]) {
@@ -539,8 +592,8 @@ function bind() {
     state.revealed = false;
     render();
   });
-  $("romaji").addEventListener("change", () => {
-    state.romaji = $("romaji").checked;
+  $("show-reading").addEventListener("change", () => {
+    state.showReading = $("show-reading").checked;
     render();
   });
   document.addEventListener("keydown", (event) => {
@@ -584,7 +637,7 @@ async function main() {
     loan: saved.loan || "hide",
     status: saved.status || "",
     drill: Boolean(saved.drill),
-    romaji: Boolean(saved.romaji),
+    showReading: saved.showReading == null ? true : Boolean(saved.showReading),
     groupId: saved.groupId || null,
     index: Number.isFinite(saved.index) ? saved.index : 0,
   });
