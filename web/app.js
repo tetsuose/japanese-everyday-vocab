@@ -111,26 +111,47 @@ function esc(text) {
   }[ch]));
 }
 
-function speak(text, rate) {
+const speechSession = { token: 0, timers: [] };
+
+function clearSpeechTimers() {
+  for (const id of speechSession.timers) window.clearTimeout(id);
+  speechSession.timers = [];
+}
+
+function showSpeechNote(voice) {
   const note = $("speech-note");
-  if (!text || !window.speechSynthesis) {
-    note.hidden = false;
-    note.textContent = "这台浏览器没有语音合成。换 Chrome 或 Edge，并安装日语语音。";
+  if (!note) return;
+  if (voice) {
+    note.hidden = true;
     return;
   }
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = "ja-JP";
-  utter.rate = rate;
-  const voices = speechSynthesis.getVoices().filter((voice) => voice.lang && voice.lang.toLowerCase().startsWith("ja"));
-  if (voices.length) {
-    utter.voice = voices[0];
-    note.hidden = true;
-  } else {
-    note.hidden = false;
-    note.textContent = "没有找到 ja-JP 语音，仍会尝试朗读。系统里安装日语语音后，读音会更准。";
+  note.hidden = false;
+  note.textContent = "没有找到 ja-JP 语音，仍会尝试朗读。系统里安装日语语音后，读音会更准。";
+}
+
+function speak(text, rate) {
+  const note = $("speech-note");
+  const synth = window.speechSynthesis;
+  if (!text || !synth) {
+    if (note) {
+      note.hidden = false;
+      note.textContent = "这台浏览器没有语音合成。换 Chrome 或 Edge，并安装日语语音。";
+    }
+    return;
   }
-  speechSynthesis.cancel();
-  speechSynthesis.speak(utter);
+  const token = ++speechSession.token;
+  clearSpeechTimers();
+  const interrupted = Boolean(synth.speaking || synth.pending);
+  // cancel() in the same turn as speak() makes Chrome drop the new rate.
+  if (interrupted) synth.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  const voice = SeikatsuSpeech.prepareUtterance(utter, rate, synth.getVoices());
+  showSpeechNote(voice);
+  const timer = window.setTimeout(() => {
+    if (token !== speechSession.token) return;
+    synth.speak(utter);
+  }, interrupted ? 50 : 0);
+  speechSession.timers.push(timer);
 }
 
 function renderCounts(rows) {
@@ -248,8 +269,8 @@ function renderStudy() {
 }
 
 function say(word, kind) {
-  if (kind.startsWith("word")) speak(word.speak || word.kana, kind.endsWith("slow") ? 0.72 : 0.92);
-  else speak(word.example.ja, kind.endsWith("slow") ? 0.72 : 0.92);
+  const plan = SeikatsuSpeech.speechPlan(word, kind);
+  speak(plan.text, plan.rate);
   if (state.drill) {
     state.revealed = true;
     render();
@@ -404,20 +425,25 @@ function wireCard(word, rows) {
 }
 
 function playGroup(members) {
-  if (!window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  let delay = 0;
+  const synth = window.speechSynthesis;
+  if (!synth) return;
+  const token = ++speechSession.token;
+  clearSpeechTimers();
+  synth.cancel();
+  let delay = 50;
   members.forEach((word) => {
-    const wordUtter = new SpeechSynthesisUtterance(word.speak || word.kana);
-    wordUtter.lang = "ja-JP";
-    wordUtter.rate = 0.92;
-    const sentence = new SpeechSynthesisUtterance(word.example.ja);
-    sentence.lang = "ja-JP";
-    sentence.rate = 0.92;
-    window.setTimeout(() => speechSynthesis.speak(wordUtter), delay);
-    delay += 900;
-    window.setTimeout(() => speechSynthesis.speak(sentence), delay);
-    delay += 2200;
+    for (const kind of ["word", "sentence"]) {
+      const plan = SeikatsuSpeech.speechPlan(word, kind);
+      const wait = delay;
+      const timer = window.setTimeout(() => {
+        if (token !== speechSession.token) return;
+        const utter = new SpeechSynthesisUtterance(plan.text);
+        SeikatsuSpeech.prepareUtterance(utter, plan.rate, synth.getVoices());
+        synth.speak(utter);
+      }, wait);
+      speechSession.timers.push(timer);
+      delay += kind === "word" ? 900 : 2200;
+    }
   });
 }
 
