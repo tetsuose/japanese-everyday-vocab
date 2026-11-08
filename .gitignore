@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+pipeline/cache/
+agent-tools/
+pipeline/glosses/*.partial
+*.log
