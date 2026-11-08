@@ -206,14 +206,21 @@ function readingVisible(scope) {
   return state.showReading;
 }
 
-function yomiHtml(segments, visible) {
-  if (!Array.isArray(segments) || !segments.length) return "";
-  return segments.map((segment) => {
+function yomiHtml(segments, visible, prefer) {
+  const lexicon = SeikatsuKana.withPrefer(state.lexicon, prefer);
+  const prepared = SeikatsuKana.prepare(Array.isArray(segments) ? segments : [], lexicon);
+  if (!prepared.length) return "";
+  return prepared.map((segment) => {
     const base = esc(segment.t);
     if (!segment.roma && !segment.r) return `<span class="plain">${base}</span>`;
     if (!visible) return `<span class="yomi bare"><span class="base">${base}</span></span>`;
     return `<span class="yomi"><span class="roma">${segment.roma ? esc(segment.roma) : ""}</span><span class="kana">${segment.r ? esc(segment.r) : ""}</span><span class="base">${base}</span></span>`;
   }).join("");
+}
+
+function mixedHtml(text, visible) {
+  if (!text) return "";
+  return yomiHtml([{ t: String(text) }], visible);
 }
 
 function readingHtml(word) {
@@ -223,7 +230,7 @@ function readingHtml(word) {
   if (!readingVisible("card") || !(word.kanaAlt || []).length) return "";
   const alts = (word.kanaAlt || []).map((kana, index) => {
     const roma = (word.kanaAltRomaji || [])[index];
-    return `${esc(kana)}${roma ? ` ${esc(roma)}` : ""}`;
+    return yomiHtml([{ t: kana, roma }], true);
   });
   return `<p class="reading"><small>也说 ${alts.join(" / ")}</small></p>`;
 }
@@ -267,20 +274,21 @@ function formsHtml(word, visible) {
   const items = (pack.items || []).map((item) => {
     const label = `慢读${item.label}：${item.surface}`;
     const sample = item.sample
-      ? `<p class="form-sample"><span class="sentence"><span class="form-word">${yomiHtml(item.sample.ruby, visible)}</span><button type="button" class="speaker" data-speak="${esc(item.sample.speak || "")}" aria-label="${esc(`慢读例句：${item.sample.speak || ""}`)}" title="${esc(`慢读例句：${item.sample.speak || ""}`)}">${SPEAKER_ICON}</button></span><span class="zh">${esc(item.sample.zh)}</span></p>`
+      ? `<p class="form-sample"><span class="sentence"><span class="form-word">${yomiHtml(item.sample.ruby, visible)}</span><button type="button" class="speaker" data-speak="${esc(item.sample.speak || "")}" aria-label="${esc(`慢读例句：${item.sample.speak || ""}`)}" title="${esc(`慢读例句：${item.sample.speak || ""}`)}">${SPEAKER_ICON}</button></span><span class="zh">${mixedHtml(item.sample.zh, visible)}</span></p>`
       : "";
     return `<div class="form-item${item.primary ? " is-primary" : ""}">
       <p class="form-label">${esc(item.label)}${item.primary ? " · 开口" : ""}</p>
       <div class="form-line"><span class="form-word">${yomiHtml(item.ruby, visible)}</span><button type="button" class="speaker" data-speak="${esc(item.speak || item.kana)}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button></div>
-      <p class="form-usage">${esc(item.usage || "")}</p>
+      <p class="form-usage">${mixedHtml(item.usage || "", visible)}</p>
       ${sample}
-      ${item.note ? `<p class="form-note">${esc(item.note)}</p>` : ""}
+      ${item.note ? `<p class="form-note">${mixedHtml(item.note, visible)}</p>` : ""}
     </div>`;
   }).join("");
+  const formLead = "开口先看礼貌形。原形留在同一张卡上对照。每种形式都有一句自己的例句：能沿用这张卡的场景就改成这个形式，套不上就按这个词的意思和它要带的对象另写。否定和过去的中文跟礼貌形不同。自然发生的事不接「试试看」。例句填满不等于每句都已改完：排名 3692 以后的 562 个「する」名词，礼貌形和原形仍是「今天」加上这个词（1092 句）。な形容词里还剩 1 句普通说法「今天很有精神」。";
   return `<section class="forms">
     <h2>常见形式</h2>
-    <p class="form-lead">开口先看礼貌形。原形留在同一张卡上对照。每种形式都有一句自己的例句：能沿用这张卡的场景就改成这个形式，套不上就按这个词的意思和它要带的对象另写。否定和过去的中文跟礼貌形不同。自然发生的事不接「试试看」。例句填满不等于每句都已改完：排名 3692 以后的 562 个「する」名词，礼貌形和原形仍是「今天」加上这个词（1092 句）。な形容词里还剩 1 句普通说法「今天很有精神」。</p>
-    ${pack.note ? `<p class="form-note">${esc(pack.note)}</p>` : ""}
+    <p class="form-lead">${mixedHtml(formLead, visible)}</p>
+    ${pack.note ? `<p class="form-note">${mixedHtml(pack.note, visible)}</p>` : ""}
     ${items ? `<div class="form-grid">${items}</div>` : ""}
   </section>`;
 }
@@ -300,12 +308,12 @@ function exampleHtml(word, visible) {
     const label = `慢读例句：${sample.speak || ""}`;
     return `<div class="example">
       <p class="ja">${yomiHtml(sample.ruby, visible)}<button type="button" class="speaker" data-speak="${esc(sample.speak || "")}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button></p>
-      <p class="zh">${esc(sample.zh)}</p>
+      <p class="zh">${mixedHtml(sample.zh, visible)}</p>
     </div>`;
   }
   return `<div class="example">
     <p class="ja">${word.example.ruby ? yomiHtml(word.example.ruby, visible) : esc(word.example.ja)}${speakerButton(word, "sentence")}</p>
-    <p class="zh">${esc(word.example.zh)}</p>
+    <p class="zh">${mixedHtml(word.example.zh, visible)}</p>
   </div>`;
 }
 
@@ -351,7 +359,7 @@ function cardHtml(word, rows) {
       ${sayLine(word, visible)}
       ${readingHtml(word)}
       <p class="gloss">${state.drill && !state.revealed ? "" : esc(word.gloss)}</p>
-      ${word.note ? `<p class="note">${word.noteRuby ? yomiHtml(word.noteRuby, visible) : esc(word.note)}</p>` : ""}
+      ${word.note ? `<p class="note">${word.noteRuby ? yomiHtml(word.noteRuby, visible, { [word.word]: word.kana }) : mixedHtml(word.note, visible)}</p>` : ""}
       ${exampleHtml(word, visible)}
       ${formsHtml(word, visible)}
       ${related.length ? `<div class="related"><h2>一起记</h2><div class="rel">${related.map((item) => `
@@ -677,7 +685,7 @@ function renderQuiz() {
     app.innerHTML = `
       <article class="card quiz-card quiz-feedback">
         <span class="pill ${calm ? "" : "miss"}">${esc(label)}</span>
-        ${word ? `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, true)}${speakerButton(word, "word")}</h2><p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, true)}${speakerButton(word, "sentence")}</p><p class="zh">${esc(word.example.zh)}</p></div>` : ""}
+        ${word ? `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, true)}${speakerButton(word, "word")}</h2><p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, true)}${speakerButton(word, "sentence")}</p><p class="zh">${mixedHtml(word.example.zh, true)}</p></div>` : ""}
         ${quiz.feedback.response ? `<p class="note">你的回答：${esc(quiz.feedback.response)}</p>` : ""}
         <p class="note">${esc(scheduleLine(quiz.feedback))}</p>
         <button type="button" class="btn primary" id="quiz-next">${quiz.session && quiz.session.index < quiz.session.tasks.length ? "下一题" : "今天先到这里"}</button>
@@ -724,7 +732,7 @@ function renderQuiz() {
     <article class="card quiz-card">
       <p class="note">${esc(position)} · ${esc(prompt)}</p>
       ${task.kind === "listening" && !draft.revealed && !draft.fallback ? "" : `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, task.kind === "listening" ? draft.revealed : visible)}${speakerButton(word, "word")}</h2>`}
-      ${task.kind === "teach" ? `<p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, visible)}${speakerButton(word, "sentence")}</p><p class="zh">${esc(word.example.zh)}</p></div>` : ""}
+      ${task.kind === "teach" ? `<p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, visible)}${speakerButton(word, "sentence")}</p><p class="zh">${mixedHtml(word.example.zh, visible)}</p></div>` : ""}
       ${task.kind === "listening" && !draft.fallback ? `<div class="listening-stage">
         <button type="button" class="speaker" id="quiz-play" aria-label="${heard ? "再听一次，这次算辅助" : "慢读这道题，不显示日语"}" title="${heard ? "再听一次，这次算辅助" : "慢读这道题，不显示日语"}">${SPEAKER_ICON}</button>
         <p class="note" id="quiz-audio-note">${heard ? "可以作答了。再听一次算辅助。" : "播放结束后才能选择。"}</p>
@@ -805,15 +813,15 @@ function cmpWord(item) {
   if (!item) return `<span class="cmp-empty">—</span>`;
   const label = `慢读：${item.surface}，${item.reading}`;
   const alt = item.alt
-    ? `<p class="cmp-alt"><span>${esc(item.altNote || "也说")}</span><span class="cmp-word">${yomiHtml(item.altRuby, true)}${cmpSpeaker(item.altSpeak, `慢读另一读法：${item.alt}`)}</span></p>`
+    ? `<p class="cmp-alt"><span>${mixedHtml(item.altNote || "也说", true)}</span><span class="cmp-word">${yomiHtml(item.altRuby, true)}${cmpSpeaker(item.altSpeak, `慢读另一读法：${item.alt}`)}</span></p>`
     : "";
-  const zh = item.zh ? `<span class="zh">${esc(item.zh)}</span>` : "";
+  const zh = item.zh ? `<span class="zh">${mixedHtml(item.zh, true)}</span>` : "";
   return `<div class="cmp-cell${item.special ? " is-special" : ""}"><div class="cmp-word">${yomiHtml(item.ruby, true)}${cmpSpeaker(item.speak, label)}</div>${zh}${alt}</div>`;
 }
 
 function cmpExample(example) {
   if (!example) return "";
-  return `<p class="cmp-example"><span class="cmp-word">${yomiHtml(example.ruby, true)}${cmpSpeaker(example.speak, `慢读例句：${example.ja}`)}</span><span class="zh">${esc(example.zh)}</span></p>`;
+  return `<p class="cmp-example"><span class="cmp-word">${yomiHtml(example.ruby, true)}${cmpSpeaker(example.speak, `慢读例句：${example.ja}`)}</span><span class="zh">${mixedHtml(example.zh, true)}</span></p>`;
 }
 
 function cmpTable(section) {
@@ -821,7 +829,7 @@ function cmpTable(section) {
   const head = section.headers.map((header) => `<th>${esc(header)}</th>`).join("");
   const body = section.rows.map((row) => {
     const cells = row.cells.map((item, index) => `<td data-label="${esc(section.headers[index] || "")}">${cmpWord(item)}</td>`).join("");
-    const note = row.note ? `<tr class="cmp-note-row"><td colspan="${width}">${esc(row.note)}</td></tr>` : "";
+    const note = row.note ? `<tr class="cmp-note-row"><td colspan="${width}">${mixedHtml(row.note, true)}</td></tr>` : "";
     return `<tr${row.special ? ` class="is-special"` : ""}>${cells}</tr>${note}`;
   }).join("");
   return `<div class="cmp-scroll"><table class="cmp-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -842,7 +850,7 @@ function renderCompare() {
     const body = section.layout === "cards" ? cmpCards(section) : cmpTable(section);
     return `<section class="cmp-section" id="cmp-${esc(section.id)}">
       <h3>${esc(section.title)}</h3>
-      <p class="cmp-lead">${esc(section.lead || "")}</p>
+      <p class="cmp-lead">${mixedHtml(section.lead || "", true)}</p>
       ${cmpExample(section.example)}
       ${cmpExample(section.example2)}
       ${body}
@@ -851,9 +859,29 @@ function renderCompare() {
   app.innerHTML = `<article class="compare">
     <header class="compare-head">
       <h2>${esc(data.title)}</h2>
-      <p>${esc(data.lead)}</p>
+      <p>${mixedHtml(data.lead, true)}</p>
     </header>
     ${sections}
+  </article>`;
+  bindSpeakers();
+}
+
+function renderKana() {
+  $("counts").textContent = "";
+  const blocks = SeikatsuKana.sections.map((section) => `
+    <section class="kana-section">
+      <h3>${esc(section.title)}</h3>
+      ${section.lead ? `<p class="kana-note">${mixedHtml(section.lead, true)}</p>` : ""}
+      ${SeikatsuKana.gridHtml(section)}
+    </section>`).join("");
+  const notes = SeikatsuKana.notes.map((text) => `<p class="kana-note">${mixedHtml(text, true)}</p>`).join("");
+  app.innerHTML = `<article class="kana-page">
+    <header class="compare-head">
+      <h2>五十音</h2>
+      <p class="kana-note">${mixedHtml(SeikatsuKana.intro, true)}</p>
+    </header>
+    ${blocks}
+    ${notes}
   </article>`;
   bindSpeakers();
 }
@@ -862,34 +890,36 @@ function renderAbout() {
   const meta = state.data.meta;
   const counts = meta.counts || {};
   $("counts").textContent = "";
+  const para = (text) => `<p>${mixedHtml(text, true)}</p>`;
   app.innerHTML = `
     <article class="about">
       <h2>这两张表是什么</h2>
-      <p>生活核心是这套频率排名的前 ${meta.coreSize} 词。生活扩展是前 ${Math.min(8000, meta.extendedSize)} 词，里面已经包含核心，不是另外一份补集。排名数字就是频率从高到低的名次。少数对比组里的词如果排在 8000 名之后，卡片上会标「对比组」，名次仍是真实名次。</p>
+      ${para(`生活核心是这套频率排名的前 ${meta.coreSize} 词。生活扩展是前 ${Math.min(8000, meta.extendedSize)} 词，里面已经包含核心，不是另外一份补集。排名数字就是频率从高到低的名次。少数对比组里的词如果排在 8000 名之后，卡片上会标「对比组」，名次仍是真实名次。`)}
       <h2>频率怎么来的</h2>
-      <p>${esc(meta.frequency.combination)} 语料：${meta.frequency.corpora.map(esc).join("、")}。词形用 MeCab + IPAdic 归成词典形后，把同一词的概率加总，再按大小排序。只保留 JMdict 标为常见的词，所以切分错误不太会把生僻词顶上来。</p>
+      ${para(`${meta.frequency.combination} 语料：${meta.frequency.corpora.join("、")}。词形用 MeCab + IPAdic 归成词典形后，把同一词的概率加总，再按大小排序。只保留 JMdict 标为常见的词，所以切分错误不太会把生僻词顶上来。`)}
       <h2>语种和英语借词</h2>
-      <p>和语、汉语（音读）、外来语、混种语是根据汉字和读音估计的，不规则的词有手工校正。默认隐藏「英语读音」的外来语，例如 コーヒー、メニュー、テレビ。葡萄牙语来的パン、德语来的アルバイト不会被这层滤掉。和制英语会多一个「和制」标记，意思可能和英语不一样。</p>
-      <p>现在这份词表：和语 ${counts["和語"] || 0}，汉语 ${counts["漢語"] || 0}，外来语 ${counts["外来語"] || 0}，混种语 ${counts["混種語"] || 0}，其中英语读音 ${counts.englishLoan || 0}。对比组 ${counts.curatedGroups || 0} 个。</p>
+      ${para("和语、汉语（音读）、外来语、混种语是根据汉字和读音估计的，不规则的词有手工校正。默认隐藏「英语读音」的外来语，例如 コーヒー、メニュー、テレビ。葡萄牙语来的パン、德语来的アルバイト不会被这层滤掉。和制英语会多一个「和制」标记，意思可能和英语不一样。")}
+      ${para(`现在这份词表：和语 ${counts["和語"] || 0}，汉语 ${counts["漢語"] || 0}，外来语 ${counts["外来語"] || 0}，混种语 ${counts["混種語"] || 0}，其中英语读音 ${counts.englishLoan || 0}。对比组 ${counts.curatedGroups || 0} 个。`)}
       <h2>来源和许可</h2>
-      <p>${esc(meta.attribution)}</p>
-      <p>词典：${esc(meta.dictionary.source)}。频率：${esc(meta.frequency.source)}。</p>
+      ${para(meta.attribution)}
+      ${para(`词典：${meta.dictionary.source}。频率：${meta.frequency.source}。`)}
       <h2>读音怎么标</h2>
-      <p>词头、例句、对比组和中文说明里的日语，默认都标平假名和罗马字。汉字上的假名是这一整词、在这句里的读法。片假名同样有罗马字。</p>
-      <p>读音写在对应词的正上方。有汉字时，罗马字在最上一层，平假名在中间，整词对齐，今日不会拆成两个字的字典音。假名和片假名只在上方标罗马字，コーヒー是 koohii。词和词之间会按读音长短拉开，避免盖到旁边。</p>
-      <p>罗马字一个假名一个音：おう是 ou，おお是 oo，えい是 ei。长音符号ー重复前面的元音。促音っ把后面的辅音写两遍，学校是 gakkou；词尾的っ写成撇号，あっ是 a'。拨音ん写成 n，后面是元音或 y 时写成 n'，原因是 gen'in。助词は、へ、を读 wa、e、o。问候和固定说法里的は也读 wa：こんにちは是 konnichiwa，こんばんは是 konbanwa，では、または、実は同样。名词里的は仍是 ha，制覇是 seiha。</p>
-      <p>「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。</p>
-      <p>单词和例句后面各有一个小喇叭，只按慢速 0.6 朗读。听音题的喇叭不显示日语。第一次听完再作答仍算独立作答；再听一次才算辅助。</p>
+      ${para("词头、例句、对比组、常见形式和中文说明里的日语，默认都标罗马字和平假名。汉字上的假名是这一整词、在这句里的读法。片假名在罗马字下面再标对应的平假名。")}
+      ${para("读音写在对应词的正上方。有汉字时，罗马字在最上一层，平假名在中间，整词对齐。今日的读音是きょう，不会拆成两个字的字典音。平假名只在上方标罗马字。片假名中间再写平假名，コーヒー中间是こーひー，罗马字是 koohii。词和词之间会按读音长短拉开，避免盖到旁边。")}
+      ${para("罗马字一个假名一个音：おう是 ou，おお是 oo，えい是 ei。长音符号ー重复前面的元音。促音っ把后面的辅音写两遍，学校读がっこう，罗马字 gakkou。词尾的っ写成撇号，あっ是 a'。拨音ん写成 n，后面是元音或 y 时写成 n'，原因读げんいん，罗马字 gen'in。助词は中间是わ、罗马字 wa，助词へ中间是え、罗马字 e，助词を一般是 o。问候和固定说法同样：こんにちは是 konnichiwa，こんばんは是 konbanwa，では、または、実は同样。名词里的假名不改成助词，制覇读せいは，罗马字 seiha。")}
+      ${para("导航上的「五十音」是假名表。格子里的 ha、he、o 不跟着助词改成 wa、e。点格子慢读假名，语速 0.6，不是人工录音。")}
+      ${para("「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。检验里的听音题在作答前不显示日语，这是题目要求，不是读音没标上。")}
+      ${para("单词和例句后面各有一个小喇叭，只按慢速 0.6 朗读。听音题的喇叭不显示日语。第一次听完再作答仍算独立作答；再听一次才算辅助。")}
       <h2>对照表</h2>
-      <p>导航上的「对照」把数字、星期、月份、几号、人数、东西和岁数摆在一起看。四月读しがつ，四人读よにん，一个东西是ひとつ，一个小件是いっこ，二十岁读はたち。二十号和二十天都读はつか，二十日間读はつかかん；一天才和一号不同，读いちにち。这张表单独存放，不改八千词的编号、排名、认识了和检验。</p>
+      ${para("导航上的「对照」把数字、星期、月份、几号、人数、东西和岁数摆在一起看。四月读しがつ，四人读よにん，一个东西是ひとつ，一个小件是いっこ，二十岁读はたち。二十号和二十天都读はつか，二十日間读はつかかん；一天才和一号不同，读いちにち。这张表单独存放，不改八千词的编号、排名、认识了和检验。")}
       <h2>常见形式</h2>
-      <p>学习卡上开口先给礼貌形：动词是ます，い形容词、な形容词和判断句是です，名词加する时说します。原形留在同一张卡上对照，频率、词条和排序不变。类型来自词典标注。同音的另一个词仍是另一张卡。喇叭只按慢速 0.6。点「认识了」或「加入生词本」才会到下一个词。</p>
-      <p>每种已经展示的形式，尽量各配一句自己的例句。能沿用这张卡原来的生活场景，就改成这个形式；语法或意思套不上，就按这个词的意思另写一句。否定不是把肯定句换个标签。过去也不一律加「了」：动作做完可以说「了」，状态和形容词的过去说「昨天」或「当时」。「今天没有时间」是现在没有；「今天不是没有时间」是把「没有」再否定一次；「昨天没有时间」才是过去。书写是同一个词的另一种写法，读音和意思不变。也读是读音不同、意思不变。</p>
-      <p>现在列出来的 11901 个形式都有例句。自动检查确认：这个形式出现在句子里，假名和罗马字对齐，否定和过去的中文跟礼貌形不同。景色展开不再接「试试看」，「不用担心」不再接「所以很为难」，形容词不再一律「一看就知道」。动词不再写成没有对象的「今天」加这个词；排名 2500 以内、词典例句本身不是「する」谓语的名词，也改成了带对象的句子。前面改过的例子还在：例如「影响很大」不再写成「今天很大」，「巴士七点出发」不再写成「今天出发」。「我以为昨天会下雨」不再在句尾多一个「了」。较靠前的「する」名词里，已经补上对象或场合的还有「收藏邮票」「七点到家」；な形容词里「这家店很有名」也不再写成「今天很有名」。「今天很有精神」是词典里的普通说法，礼貌形留着，没有为了把计数改成零而换掉。这一批先改掉「を」后面直接接「です／じゃない／だった／で」的な形容词，例如「这个说明是明确的」「涨价的幅度很大」；原来的「把理由说清楚」「日程大幅度后移」仍留在词典例句里。147 句「これは……な話です」改成了各自修饰的名词，例如「喜欢的食物」。靠前的 41 个「する」名词补上了对象或场合，例如「镇上骚动起来」「法院下周作出判决」；报道里的「实施性侵」按案件来写。「究極」改列「の」，因为这个意思没有自然的「究極する」。「显示器」和「回合」不再列另一个意思的「します」。这三张卡少了 5 个形式，所以总数从 11906 减到 11901。这不是把八千个词逐条人工审过。还没改完的是：排名 3692 到 7997 的 562 个「する」名词，礼貌形和原形仍是「今日、」后面直接加这个词（1092 句），从「反乱」起。な形容词还剩 1 句「今日は元気です」。人可以尝试的动作仍可以用「てみる」。填满 11901 句不等于句句都正确。</p>
+      ${para("学习卡上开口先给礼貌形：动词是ます，い形容词、な形容词和判断句是です，名词加する时说します。原形留在同一张卡上对照，频率、词条和排序不变。类型来自词典标注。同音的另一个词仍是另一张卡。喇叭只按慢速 0.6。点「认识了」或「加入生词本」才会到下一个词。")}
+      ${para("每种已经展示的形式，尽量各配一句自己的例句。能沿用这张卡原来的生活场景，就改成这个形式；语法或意思套不上，就按这个词的意思另写一句。否定不是把肯定句换个标签。过去也不一律加「了」：动作做完可以说「了」，状态和形容词的过去说「昨天」或「当时」。「今天没有时间」是现在没有；「今天不是没有时间」是把「没有」再否定一次；「昨天没有时间」才是过去。书写是同一个词的另一种写法，读音和意思不变。也读是读音不同、意思不变。")}
+      ${para("现在列出来的 11901 个形式都有例句。自动检查确认：这个形式出现在句子里，假名和罗马字对齐，否定和过去的中文跟礼貌形不同。景色展开不再接「试试看」，「不用担心」不再接「所以很为难」，形容词不再一律「一看就知道」。动词不再写成没有对象的「今天」加这个词；排名 2500 以内、词典例句本身不是「する」谓语的名词，也改成了带对象的句子。前面改过的例子还在：例如「影响很大」不再写成「今天很大」，「巴士七点出发」不再写成「今天出发」。「我以为昨天会下雨」不再在句尾多一个「了」。较靠前的「する」名词里，已经补上对象或场合的还有「收藏邮票」「七点到家」；な形容词里「这家店很有名」也不再写成「今天很有名」。「今天很有精神」是词典里的普通说法，礼貌形留着，没有为了把计数改成零而换掉。这一批先改掉「を」后面直接接「です／じゃない／だった／で」的な形容词，例如「这个说明是明确的」「涨价的幅度很大」；原来的「把理由说清楚」「日程大幅度后移」仍留在词典例句里。147 句「これは……な話です」改成了各自修饰的名词，例如「喜欢的食物」。靠前的 41 个「する」名词补上了对象或场合，例如「镇上骚动起来」「法院下周作出判决」；报道里的「实施性侵」按案件来写。「究極」改列「の」，因为这个意思没有自然的「究極する」。「显示器」和「回合」不再列另一个意思的「します」。这三张卡少了 5 个形式，所以总数从 11906 减到 11901。这不是把八千个词逐条人工审过。还没改完的是：排名 3692 到 7997 的 562 个「する」名词，礼貌形和原形仍是「今日、」后面直接加这个词（1092 句），从「反乱」起。な形容词还剩 1 句「今日は元気です」。人可以尝试的动作仍可以用「てみる」。填满 11901 句不等于句句都正确。")}
       <h2>检验怎么学</h2>
-      <p>检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。独立答对后，下次间隔依次是 1、2、4、7、16、30 天。距离上次独立作答不到 12 小时，阶段不升，仍按当前这一档从现在重算。独立答错降一级，约 10 分钟后到期，并在这一组里插进说明和稍后重试。重试、再听一次、看原文和跳过都不改下次时间。第一次听完后作答仍算独立作答。每题反馈写着下次复习。到期的词会在你再次打开检验页时排到新词前面。页面存在这个浏览器里，不会到点提醒。已标「认识了」的词不再当新词，这个标记不会被测验清掉。反馈上的「下一题」只进入下一道测验，不会改卡片标记。</p>
+      ${para("检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。独立答对后，下次间隔依次是 1、2、4、7、16、30 天。距离上次独立作答不到 12 小时，阶段不升，仍按当前这一档从现在重算。独立答错降一级，约 10 分钟后到期，并在这一组里插进说明和稍后重试。重试、再听一次、看原文和跳过都不改下次时间。第一次听完后作答仍算独立作答。每题反馈写着下次复习。到期的词会在你再次打开检验页时排到新词前面。页面存在这个浏览器里，不会到点提醒。已标「认识了」的词不再当新词，这个标记不会被测验清掉。反馈上的「下一题」只进入下一道测验，不会改卡片标记。")}
       <h2>进度存在哪</h2>
-      <p>认识了和生词本写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。生词本沿用原来的「学习中」。旧的「以后」还留着，进度筛选里可以查看。卡片上点认识了或加入生词本之后会进入下一个词。这个标记不改检验成绩。检验队列写在 ${SeikatsuQuiz.QUIZ_KEY}。读音开关存在 ${SETTINGS_KEY}。</p>
+      ${para(`认识了和生词本写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。生词本沿用原来的「学习中」。旧的「以后」还留着，进度筛选里可以查看。卡片上点认识了或加入生词本之后会进入下一个词。这个标记不改检验成绩。检验队列写在 ${SeikatsuQuiz.QUIZ_KEY}。读音开关存在 ${SETTINGS_KEY}。`)}
     </article>`;
 }
 
@@ -897,7 +927,7 @@ function render() {
   document.querySelectorAll(".views button").forEach((button) => {
     button.classList.toggle("is-on", button.dataset.view === state.view);
   });
-  const sideTable = state.view === "compare";
+  const sideTable = state.view === "compare" || state.view === "kana";
   $("toolbar").hidden = sideTable;
   $("counts").hidden = sideTable;
   const keys = document.querySelector(".keys");
@@ -911,6 +941,7 @@ function render() {
   else if (state.view === "about") renderAbout();
   else if (state.view === "quiz") renderQuiz();
   else if (state.view === "compare") renderCompare();
+  else if (state.view === "kana") renderKana();
   else renderStudy();
   saveSettings();
 }
@@ -1027,6 +1058,7 @@ async function main() {
     const data = await response.json();
     state.forms = formsResponse.ok ? await formsResponse.json() : {};
     state.compare = compareResponse.ok ? await compareResponse.json() : null;
+    state.lexicon = SeikatsuKana.buildLexicon(data.words);
     data.byId = new Map(data.words.map((word) => [word.id, word]));
     data.groupById = new Map(data.groups.map((group) => [group.id, group]));
     state.data = data;
