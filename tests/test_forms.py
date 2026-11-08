@@ -264,7 +264,7 @@ class FormParadigms(unittest.TestCase):
         self.assertGreater(sources.get("predicate", 0), 100)
         self.assertGreater(sources.get("scene", 0) + sources.get("fresh", 0), 8000)
         self.assertGreater(sources.get("reviewed", 0), 100)
-        self.assertLess(sources.get("reviewed", 0), 250)
+        self.assertLess(sources.get("reviewed", 0), 450)
         self.assertEqual(hidden_inflected, 0)
         nai = FORMS["j1529520"]
         by_kind = {item["kind"]: item for item in nai["items"]}
@@ -437,10 +437,9 @@ class FormParadigms(unittest.TestCase):
         self.assertIn("仮想の町", virtual["items"][0]["sample"]["speak"])
         self.assertNotIn("します", "".join(item["surface"] for item in virtual["items"]))
         app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("11860", app)
-        self.assertIn("272", app)
-        self.assertIn("529", app)
-        self.assertIn("data/forms.json?v=20261108-sense8", app)
+        self.assertIn("11849", app)
+        self.assertIn("所以上一批是 11860", app)
+        self.assertIn("data/forms.json?v=20261108-sense9", app)
         self.assertIn("data/compare.json?v=20261108-wh1", app)
         lump_ja, lump_zh = line("j1161470", "polite")
         self.assertIn("料金の支払いを一括します", lump_ja)
@@ -469,6 +468,61 @@ class FormParadigms(unittest.TestCase):
         announce_ja, announce_zh = line("j1017340", "polite")
         self.assertIn("電車の遅れをアナウンスします", announce_ja)
         self.assertIn("广播", announce_zh)
+        flat_ja, flat_zh = line("j1103110", "polite")
+        self.assertIn("自転車がパンクします", flat_ja)
+        self.assertIn("自行车会爆胎", flat_zh)
+        wire_ja, wire_zh = line("j1448480", "polite")
+        self.assertIn("電話を盗聴します", wire_ja)
+        self.assertIn("会窃听电话", wire_zh)
+        self.assertNotIn("装置", wire_zh)
+        kept = {
+            "j1356630": "空気を浄化する機械を置いた。",
+            "j1219750": "木に寄生する植物もある。",
+            "j1339980": "市長選に出馬すると聞いた。",
+            "j1498260": "侮辱する言い方はやめて。",
+            "j1219810": "地域に寄与する活動だ。",
+            "j1416570": "クラブを脱退することにした。",
+            "j1202550": "桜がもうすぐ開花するらしい。",
+            "j1554480": "実家でしばらく療養することにした。",
+            "j1400200": "早起きすると、一日が長く感じる。",
+            "j1304740": "卒業後も、研究室に残留することにした。",
+            "j1405810": "雨でも、試合は続行するそうだ。",
+            "j1594740": "過去の失敗に執着するのは、もうやめたい。",
+            "j1215040": "試合を観覧する席を、前もって取った。",
+            "j1221390": "お盆には、実家へ帰省する予定だ。",
+            "j1318990": "その賞は辞退すると、本人が言っていた。",
+        }
+        for word_id, sentence in kept.items():
+            self.assertEqual(line(word_id, "suru")[0], sentence)
+        for word_id in ("j1146920", "j1228690", "j1200840", "j1480310", "j1059680"):
+            self.assertEqual(FORMS[word_id]["items"], [])
+        newlywed = FORMS["j1361820"]
+        self.assertEqual([item["surface"] for item in newlywed["items"]], ["新婚の"])
+        self.assertIn("新婚の二人", newlywed["items"][0]["sample"]["speak"])
+        seat_ja, seat_zh = line("j1543750", "polite")
+        self.assertEqual(seat_ja, "席を予約します。")
+        self.assertEqual(seat_zh, "会订座位。")
+        outage_ja, outage_zh = line("j1435020", "polite")
+        self.assertEqual(outage_ja, "夜中に一時間ほど停電します。")
+        self.assertNotIn("昨夜", outage_ja)
+        self.assertIn("会停", outage_zh)
+        know_ja, know_zh = line("j1349480", "polite")
+        self.assertEqual(know_ja, "その件は承知します。")
+        self.assertNotIn("すでに", know_ja)
+        self.assertEqual(know_zh, "那件事我知道。")
+        enforce_ja, enforce_zh = line("j1319630", "polite")
+        self.assertEqual(enforce_ja, "裁判所が判決を執行します。")
+        self.assertNotIn("昨日", enforce_ja)
+        self.assertEqual(enforce_zh, "法院会执行判决。")
+        birth_ja, birth_zh = line("j1339010", "polite")
+        self.assertEqual(birth_ja, "妹が無事に出産します。")
+        self.assertNotIn("昨夜", birth_ja)
+        self.assertEqual(birth_zh, "妹妹会平安分娩。")
+        change_ja, change_zh = line("j1510790", "masu")
+        self.assertEqual(change_ja, "予定が急に変わります。")
+        self.assertEqual(change_zh, "计划突然变了。")
+        change_nai, _change_nai_zh = line("j1510790", "nai")
+        self.assertEqual(change_nai, "予定が急に変わらない。")
         self.assertNotIn("562 个", app)
         self.assertNotIn("482 个", app)
         account = FORMS["j1198430"]
@@ -523,15 +577,14 @@ class FormParadigms(unittest.TestCase):
                     elif word["pos"] == "verb":
                         verb_items += 1
         self.assertEqual(verb_items, 0)
-        self.assertEqual(len(suru_words), 272)
-        self.assertEqual(min_rank, 5947)
+        self.assertEqual(len(suru_words), 0)
         self.assertEqual(na_items, 1)
         self.assertEqual(da_items, 0)
         self.assertEqual(ren_items, 0)
-        self.assertEqual(bare, 532)
-        self.assertEqual(sum(len(pack["items"]) for pack in FORMS.values()), 11860)
+        self.assertEqual(bare, 3)
+        self.assertEqual(sum(len(pack["items"]) for pack in FORMS.values()), 11849)
         for word in VOCAB["words"]:
-            if word["pos"] != "suru" or word["rank"] < 5248 or word["rank"] > 5937:
+            if word["pos"] != "suru" or word["rank"] < 5248 or word["rank"] > 7997:
                 continue
             pack = FORMS[word["id"]]
             for item in pack["items"]:
