@@ -402,11 +402,40 @@ class FormParadigms(unittest.TestCase):
         self.assertEqual(like["sample"]["speak"], "好きな食べ物です。")
         self.assertNotIn("これは好きな話です", like["sample"]["speak"])
         report_ja, report_zh = line("j1144630", "polite")
-        self.assertIn("報道によると", report_ja)
-        self.assertIn("被害者をレイプします", report_ja)
-        self.assertIn("据报道", report_zh)
-        riot_ja, _riot_zh = line("j1403080", "polite")
-        self.assertIn("町が騒動します", riot_ja)
+        self.assertIn("被害者の話では", report_ja)
+        self.assertIn("繰り返しレイプします", report_ja)
+        self.assertIn("会反复", report_zh)
+        self.assertNotIn("報道によると", report_ja)
+        riot = FORMS["j1403080"]
+        self.assertEqual([item["surface"] for item in riot["items"]], [])
+        self.assertIn("騒動が起きる", riot["note"])
+        existing = FORMS["j1220450"]
+        self.assertEqual([item["surface"] for item in existing["items"]], ["既存の"])
+        self.assertIn("既存のルール", existing["items"][0]["sample"]["speak"])
+        self.assertNotIn("します", "".join(item["surface"] for item in existing["items"]))
+        raid_ja, raid_zh = line("j1333340", "polite")
+        self.assertIn("倉庫を襲撃します", raid_ja)
+        self.assertIn("半夜", raid_zh)
+        self.assertNotIn("今日、", raid_ja)
+        warn_ja, warn_zh = line("j1252360", "polite")
+        self.assertIn("注意するよう警告します", warn_ja)
+        self.assertIn("要注意强风", warn_zh)
+        virtual = FORMS["j1187740"]
+        self.assertEqual([item["surface"] for item in virtual["items"]], ["仮想の"])
+        self.assertIn("仮想の町", virtual["items"][0]["sample"]["speak"])
+        self.assertNotIn("します", "".join(item["surface"] for item in virtual["items"]))
+        app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("11863", app)
+        self.assertIn("482", app)
+        self.assertIn("data/forms.json?v=20261108-sense6", app)
+        self.assertIn("data/compare.json?v=20261108-sense5", app)
+        self.assertNotIn("562 个", app)
+        account = FORMS["j1198430"]
+        self.assertFalse(any("します" in item["surface"] for item in account["items"]))
+        self.assertIn("会计", account["note"])
+        transfer = [item["surface"] for item in FORMS["j1600460"]["items"]]
+        self.assertIn("乗換", transfer)
+        self.assertFalse(any(surface.endswith(("する", "します")) for surface in transfer))
         ultimate = FORMS["j1230040"]
         self.assertEqual([item["surface"] for item in ultimate["items"]], ["究極の"])
         self.assertIn("究極の選択", ultimate["items"][0]["sample"]["speak"])
@@ -445,12 +474,13 @@ class FormParadigms(unittest.TestCase):
                     elif word["pos"] == "verb":
                         verb_items += 1
         self.assertEqual(verb_items, 0)
-        self.assertEqual(len(suru_words), 562)
-        self.assertEqual(min_rank, 3692)
+        self.assertEqual(len(suru_words), 482)
+        self.assertEqual(min_rank, 4367)
         self.assertEqual(na_items, 1)
         self.assertEqual(da_items, 0)
         self.assertEqual(ren_items, 0)
-        self.assertEqual(bare, 1095)
+        self.assertEqual(bare, 940)
+        self.assertEqual(sum(len(pack["items"]) for pack in FORMS.values()), 11863)
         for word in VOCAB["words"]:
             if word["pos"] != "na-adj":
                 continue

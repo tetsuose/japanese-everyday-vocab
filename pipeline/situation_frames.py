@@ -870,6 +870,8 @@ def framed_clause(word, pos, kind, surface, sense):
     if not body or surface not in body:
         return None
     if kind == "te":
+        if not frame.get("te_ja"):
+            return None
         ja = body + frame["te_ja"]
         zh = _period(frame["te_zh"])
     elif kind in {"ta", "past"}:

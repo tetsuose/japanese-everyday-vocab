@@ -470,11 +470,20 @@ def _is_punct(text: str) -> bool:
     )
 
 
+def _katakana_word(text: str) -> bool:
+    return bool(text) and any(0x30A1 <= ord(ch) <= 0x30F6 or ch == "ヴ" for ch in text) and not has_kanji(text)
+
+
 def _attach_roma(segments: list[dict]) -> list[dict]:
     for segment in segments:
-        if segment.get("roma") or _is_punct(segment.get("t") or ""):
+        text = segment.get("t") or ""
+        if not segment.get("r") and _katakana_word(text):
+            hira = kata_to_hira(text)
+            if hira and hira != text:
+                segment["r"] = hira
+        if segment.get("roma") or _is_punct(text):
             continue
-        source = segment.get("r") or ("" if has_kanji(segment.get("t") or "") else kata_to_hira(segment.get("t") or ""))
+        source = segment.get("r") or ("" if has_kanji(text) else kata_to_hira(text))
         if not source:
             continue
         piece = romaji(source)
@@ -769,6 +778,270 @@ def _okurigana_word(token: Token) -> bool:
     return align(surface, token.hira) is not None
 
 
+# Cited words that are not headwords. Romaji is stored when は would otherwise
+# be read ha. These are not applied to Chinese.
+NOTE_EXTRA = {
+    "穿く": ("はく", "haku"),
+    "憎い": ("にくい", "nikui"),
+    "お冷": ("おひや", "ohiya"),
+    "お盆": ("おぼん", "obon"),
+    "お祖母さん": ("おばあさん", "obaasan"),
+    "生みの親": ("うみのおや", "uminooya"),
+    "または": ("または", "matawa"),
+}
+
+# Pure-kanji Japanese inside a Chinese note is read only when this exact
+# context names it. 「最中」 on the さいちゅう card is the sweet もなか here,
+# and is not given the headword reading.
+CONTEXT_CITATIONS = [
+    ("点心「最中」", "最中", "もなか"),
+    ("不是动物「鴨」", "鴨", "かも"),
+    ("与「社内」同音", "社内", "しゃない"),
+    ("与「車内」同音", "車内", "しゃない"),
+    ("读音与「鹿」相同", "鹿", "しか"),
+    ("不是「内臓」", "内臓", "ないぞう"),
+    ("读音与「普通」相同", "普通", "ふつう"),
+    ("比「天気」正式", "天気", "てんき"),
+    ("生态习性是「生態」", "生態", "せいたい"),
+    ("活的身体是「生体」", "生体", "せいたい"),
+    ("常和「豪雨」连用", "豪雨", "ごうう"),
+    ("「喫茶店」是咖啡馆", "喫茶店", "きっさてん"),
+    ("把压力「発散」出去", "発散", "はっさん"),
+    ("翘曲是反る", "反る", "そる"),
+    ("その通り是", "通り", "とおり"),
+    ("比如英語", "英語", "えいご"),
+]
+
+_NOTE_PARTICLE = {"は": ("わ", "wa"), "へ": ("え", "e"), "を": ("お", "o")}
+
+
+def _is_kana_char(ch: str) -> bool:
+    return bool(ch) and ("\u3040" <= ch <= "\u30ff" or ch == "ー")
+
+
+def _cited_segment(surface: str, kana: str, roma: str = "") -> dict:
+    hira = kata_to_hira(kana)
+    segment = {"t": surface}
+    if hira and hira != kata_to_hira(surface):
+        segment["r"] = hira
+    piece = roma or (romaji(hira) if hira else "")
+    if piece:
+        segment["roma"] = piece
+    return segment
+
+
+def _kana_run_segment(run: str, recovered: bool = False) -> dict:
+    if run in _NOTE_PARTICLE:
+        reading, piece = _NOTE_PARTICLE[run]
+        segment = {"t": run, "r": reading, "roma": piece, "particle": True}
+        return segment
+    segment = _cited_segment(run, kata_to_hira(run))
+    if recovered:
+        segment["recovered"] = True
+    return segment
+
+
+def _longest_note_word(chars: list[str], index: int, lexicon: dict[str, str]):
+    limit = min(len(chars), index + 12)
+    for end in range(limit, index, -1):
+        surface = "".join(chars[index:end])
+        extra = NOTE_EXTRA.get(surface)
+        kana = extra[0] if extra else lexicon.get(surface)
+        roma = extra[1] if extra else ""
+        if not kana:
+            continue
+        nxt = chars[end] if end < len(chars) else ""
+        prev = chars[index - 1] if index else ""
+        if not has_kana(surface):
+            if len(surface) < 2 or not _is_kana_char(nxt):
+                continue
+            if prev in "「『" or nxt in "」』":
+                continue
+        return surface, kana, roma
+    return None
+
+
+def _split_plain(text: str, lexicon: dict[str, str]) -> list[dict]:
+    """Pull kana and real cited words out of a MeCab token that swallowed Chinese."""
+    chars = list(text)
+    segments = []
+    index = 0
+    while index < len(chars):
+        if _is_kana_char(chars[index]):
+            end = index + 1
+            while end < len(chars) and _is_kana_char(chars[end]):
+                end += 1
+            segments.append(_kana_run_segment("".join(chars[index:end]), recovered=True))
+            index = end
+            continue
+        found = _longest_note_word(chars, index, lexicon)
+        if found:
+            surface, kana, piece = found
+            segments.append(_cited_segment(surface, kana, piece))
+            index += len(surface)
+            continue
+        previous = segments[-1] if segments else None
+        bare = previous is not None and "r" not in previous and "roma" not in previous and not has_kana(previous.get("t") or "")
+        if bare:
+            previous["t"] += chars[index]
+        else:
+            segments.append({"t": chars[index]})
+        index += 1
+    return segments
+
+
+def _kana_only_segment(segment: dict) -> bool:
+    text = segment.get("t") or ""
+    return bool(text) and all(_is_kana_char(ch) for ch in text)
+
+
+def _merge_recovered(segments: list[dict]) -> list[dict]:
+    """Join kana that was peeled out of a Chinese note with the kana beside it.
+    し and じょう stay apart: both already had readings, so neither is recovered."""
+    out = []
+    for segment in segments:
+        previous = out[-1] if out else None
+        join = (
+            previous is not None
+            and not previous.get("particle")
+            and not segment.get("particle")
+            and _kana_only_segment(previous)
+            and _kana_only_segment(segment)
+            and (previous.get("recovered") or segment.get("recovered"))
+        )
+        if join:
+            previous["t"] += segment.get("t") or ""
+            previous.pop("r", None)
+            previous.pop("roma", None)
+            previous["recovered"] = True
+            continue
+        out.append(segment)
+    return out
+
+
+def _strip_note_flags(segments: list[dict]) -> list[dict]:
+    for segment in segments:
+        segment.pop("recovered", None)
+        segment.pop("particle", None)
+    return segments
+
+
+def _expand_plain_notes(segments: list[dict], lexicon: dict[str, str]) -> list[dict]:
+    out = []
+    for segment in segments:
+        text = segment.get("t") or ""
+        if segment.get("r") or segment.get("roma") or not text:
+            out.append(segment)
+            continue
+        pieces = _split_plain(text, lexicon)
+        if "".join(piece.get("t") or "" for piece in pieces) != text:
+            out.append(segment)
+            continue
+        out.extend(pieces)
+    return out
+
+
+def _spoken_of(segment: dict) -> str:
+    if segment.get("r"):
+        return kata_to_hira(segment["r"])
+    text = segment.get("t") or ""
+    if has_kanji(text):
+        return ""
+    return kata_to_hira(text)
+
+
+def _prefer_lexicon_reading(segments: list[dict], lexicon: dict[str, str]) -> list[dict]:
+    """被る from MeCab is こうむる. The only headword reading is かぶる."""
+    out = []
+    index = 0
+    while index < len(segments):
+        best = None
+        acc = ""
+        for end in range(index, min(len(segments), index + 6)):
+            acc += segments[end].get("t") or ""
+            if len(acc) > 12:
+                break
+            extra = NOTE_EXTRA.get(acc)
+            kana = extra[0] if extra else lexicon.get(acc)
+            if not kana or not has_kana(acc):
+                continue
+            spoken = "".join(_spoken_of(segment) for segment in segments[index:end + 1])
+            if kata_to_hira(spoken) == kata_to_hira(kana):
+                continue
+            best = (end, acc, kana, extra[1] if extra else "")
+        if best and best[0] > index:
+            end, surface, kana, piece = best
+            out.append(_cited_segment(surface, kana, piece))
+            index = end + 1
+            continue
+        if best and best[0] == index:
+            _end, surface, kana, piece = best
+            out.append(_cited_segment(surface, kana, piece))
+            index += 1
+            continue
+        out.append(segments[index])
+        index += 1
+    return out
+
+
+def _stamp_citations(note: str, segments: list[dict]) -> list[dict]:
+    spans = []
+    for anchor, surface, kana in CONTEXT_CITATIONS:
+        start = 0
+        while True:
+            at = note.find(anchor, start)
+            if at < 0:
+                break
+            local = anchor.find(surface)
+            if local >= 0:
+                spans.append((at + local, at + local + len(surface), surface, kana))
+            start = at + len(anchor)
+    if not spans:
+        return segments
+    placed = []
+    cursor = 0
+    for segment in segments:
+        text = segment.get("t") or ""
+        placed.append((cursor, cursor + len(text), segment))
+        cursor += len(text)
+    if "".join(segment.get("t") or "" for _start, _end, segment in placed) != note:
+        return segments
+    points = {0, len(note)}
+    span_map = {}
+    for start, end, surface, kana in spans:
+        points.add(start)
+        points.add(end)
+        span_map[start] = (end, surface, kana)
+    ordered = sorted(points)
+    out = []
+    for left, right in zip(ordered, ordered[1:]):
+        if left in span_map and span_map[left][0] == right:
+            _end, surface, kana = span_map[left]
+            out.append(_cited_segment(surface, kana))
+            continue
+        for start, end, segment in placed:
+            if end <= left or start >= right:
+                continue
+            text = segment.get("t") or ""
+            cut_left = max(left, start) - start
+            cut_right = min(right, end) - start
+            if cut_left == 0 and cut_right == len(text):
+                out.append(segment)
+            else:
+                out.append({"t": text[cut_left:cut_right]})
+    return out
+
+
+def _segment_romaji(segments: list[dict]) -> str:
+    parts = []
+    for segment in segments:
+        if segment.get("roma"):
+            parts.append(segment["roma"])
+        elif _is_punct(segment.get("t") or ""):
+            parts.append(segment.get("t") or "")
+    return _join_romaji(parts)
+
+
 def annotate_mixed(text: str, lexicon: set[str], readings: dict[str, str] | None = None):
     """Annotate Japanese inside Chinese notes. Chinese kanji are left bare."""
     if not text:
@@ -833,7 +1106,14 @@ def annotate_mixed(text: str, lexicon: set[str], readings: dict[str, str] | None
             romaji_parts.append(token_roma)
         elif _is_punct(token.surface):
             romaji_parts.append(token.surface)
-    return _merge_plain(segments), _join_romaji(romaji_parts), gaps
+    segments = _merge_plain(segments)
+    segments = _merge_recovered(_expand_plain_notes(segments, readings or {}))
+    segments = _prefer_lexicon_reading(segments, readings or {})
+    segments = _stamp_citations(text, segments)
+    segments = _strip_note_flags(_attach_roma(_bridge_sokuon_segments(segments)))
+    if "".join(segment.get("t") or "" for segment in segments) != text:
+        return _merge_plain(segments), _join_romaji(romaji_parts), gaps
+    return segments, _segment_romaji(segments) or _join_romaji(romaji_parts), gaps
 
 
 def _merge_plain(segments: list[dict]) -> list[dict]:

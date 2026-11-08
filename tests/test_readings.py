@@ -89,6 +89,50 @@ class SpokenContext(unittest.TestCase):
         self.assertNotIn("r", bare)
         self.assertIn("𠮷", gaps)
 
+    def test_sokuon_stays_with_the_following_kana(self):
+        segments, roma, gaps = readings.annotate_japanese("今、雨が降ってる。")
+        self.assertEqual(gaps, [])
+        self.assertNotIn("っ", [segment["t"] for segment in segments])
+        tteru = next(segment for segment in segments if segment["t"] == "ってる")
+        self.assertEqual(tteru["roma"], "tteru")
+        self.assertIn("tteru", roma)
+
+    def test_katakana_keeps_a_hiragana_tier(self):
+        segment = readings.annotate_surface("コーヒー", "こーひー")[0]
+        self.assertEqual(segment["r"], "こーひー")
+        self.assertEqual(segment["roma"], "koohii")
+
+
+class NoteCitations(unittest.TestCase):
+    def test_context_names_the_sweet_and_not_the_headword(self):
+        segments, _roma, _gaps = readings.annotate_mixed("点心「最中」读もなか。这里读さいちゅう。", set(), {})
+        cited = next(segment for segment in segments if segment["t"] == "最中")
+        self.assertEqual(cited["r"], "もなか")
+        self.assertNotEqual(cited.get("r"), "さいちゅう")
+        self.assertEqual("".join(segment["t"] for segment in segments), "点心「最中」读もなか。这里读さいちゅう。")
+
+    def test_glued_chinese_does_not_keep_the_kana(self):
+        note = "和いい是同一个词。随便说话用いい，念词典形、稍郑重时用よい。"
+        segments, _roma, _gaps = readings.annotate_mixed(note, set(), {})
+        self.assertFalse(any("用" in segment["t"] and "い" in segment["t"] for segment in segments))
+        ii = [segment for segment in segments if segment["t"] == "いい"]
+        self.assertEqual(len(ii), 2)
+        self.assertTrue(all(segment["roma"] == "ii" for segment in ii))
+        self.assertEqual("".join(segment["t"] for segment in segments), note)
+
+    def test_authored_readings_for_ambiguous_kanji(self):
+        lexicon = {"被る": "かぶる"}
+        segments, _roma, _gaps = readings.annotate_mixed("裤子用穿く，帽子用被る。翘曲是反る。", set(lexicon), lexicon)
+        found = {segment["t"]: segment.get("r") for segment in segments}
+        self.assertEqual(found["穿く"], "はく")
+        self.assertEqual(found["被る"], "かぶる")
+        self.assertEqual(found["反る"], "そる")
+        self.assertNotEqual(found["反る"], "かえる")
+
+    def test_chinese_month_is_not_read_as_japanese(self):
+        segments, _roma, _gaps = readings.annotate_mixed("四月份里的一个东西。", {"四月": "しがつ", "西": "にし"}, {"四月": "しがつ", "西": "にし"})
+        self.assertEqual(segments, [{"t": "四月份里的一个东西。"}])
+
 
 if __name__ == "__main__":
     unittest.main()
