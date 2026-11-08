@@ -1052,6 +1052,9 @@ def _accept(ja, zh, item, aff_zh):
         # Adjective past is not the change reading 「了」 pasted onto the present line.
         if aff_zh and _bare(zh) == _bare(aff_zh) + "了":
             return False
+        # ちょっと派手じゃない stays a question. Its past has to be a statement.
+        if any(mark in zh for mark in ("是不是", "吗", "？", "?")):
+            return False
     return True
 
 

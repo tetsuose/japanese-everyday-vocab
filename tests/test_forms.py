@@ -370,8 +370,31 @@ class FormParadigms(unittest.TestCase):
         leave_ja, leave_zh = line("j1340000", "polite")
         self.assertIn("バスは七時に出発します", leave_ja)
         self.assertIn("巴士七点出发", leave_zh)
+        famous_ja, famous_zh = line("j1541620", "polite")
+        self.assertIn("この店は有名です", famous_ja)
+        self.assertIn("这家店很有名", famous_zh)
+        self.assertNotIn("今天很有名", famous_zh)
+        energy_ja, energy_zh = line("j1260720", "nai")
+        self.assertIn("子供は元気じゃない", energy_ja)
+        self.assertIn("没有精神", energy_zh)
+        energy_polite, _energy_polite_zh = line("j1260720", "polite")
+        self.assertEqual(energy_polite, "今日は元気です。")
+        stamp_ja, stamp_zh = line("j1051540", "polite")
+        self.assertIn("切手をコレクションします", stamp_ja)
+        self.assertIn("邮票", stamp_zh)
+        home_ja, home_zh = line("j1221430", "polite")
+        self.assertIn("七時には帰宅します", home_ja)
+        self.assertIn("七点", home_zh)
+        loud_ja, loud_zh = line("j1471140", "past")
+        self.assertIn("そのシャツは派手だった", loud_ja)
+        self.assertNotIn("是不是", loud_zh)
+        ignorant_ja, ignorant_zh = line("j1530630", "nai")
+        self.assertIn("并非无知", ignorant_zh)
+        self.assertNotIn("并并非", ignorant_zh)
 
         bare = 0
+        da_items = 0
+        ren_items = 0
         suru_words = set()
         na_items = 0
         verb_items = 0
@@ -382,7 +405,12 @@ class FormParadigms(unittest.TestCase):
                 continue
             for item in pack["items"]:
                 sentence = (item.get("sample") or {}).get("speak") or ""
-                if sentence in {f"今日は{item['surface']}。", f"今日、{item['surface']}。", f"昨日は{item['surface']}。", f"昨日、{item['surface']}。"}:
+                surface = item.get("surface") or ""
+                if sentence == f"今日は{surface}だ。":
+                    da_items += 1
+                if sentence.startswith("これは") and sentence.endswith("な話です。"):
+                    ren_items += 1
+                if sentence in {f"今日は{surface}。", f"今日、{surface}。", f"昨日は{surface}。", f"昨日、{surface}。"}:
                     bare += 1
                     if word["pos"] == "suru":
                         suru_words.add(word["id"])
@@ -392,7 +420,9 @@ class FormParadigms(unittest.TestCase):
                     elif word["pos"] == "verb":
                         verb_items += 1
         self.assertEqual(verb_items, 0)
-        self.assertEqual(len(suru_words), 655)
-        self.assertEqual(min_rank, 2774)
-        self.assertEqual(na_items, 199)
-        self.assertEqual(bare, 1475)
+        self.assertEqual(len(suru_words), 606)
+        self.assertEqual(min_rank, 2902)
+        self.assertEqual(na_items, 1)
+        self.assertEqual(da_items, 0)
+        self.assertEqual(ren_items, 147)
+        self.assertEqual(bare, 1182)
