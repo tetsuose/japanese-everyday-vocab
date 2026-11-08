@@ -13,6 +13,8 @@ const state = {
   showReading: true,
   revealed: false,
   index: 0,
+  listPage: 1,
+  listScroll: false,
   groupId: null,
   error: "",
   markLockUntil: 0,
@@ -520,45 +522,132 @@ function markAndAdvance(id, status) {
   render();
 }
 
+const LIST_PAGE_SIZE = 80;
+
+function listBounds(total, page, size) {
+  const count = Math.max(0, total | 0);
+  const step = size > 0 ? size : 80;
+  const pages = count > 0 ? Math.ceil(count / step) : 0;
+  let current = Number.isFinite(page) ? Math.trunc(page) : 1;
+  if (pages === 0) current = 1;
+  else current = Math.min(Math.max(1, current), pages);
+  const start = pages === 0 ? 0 : (current - 1) * step;
+  const end = pages === 0 ? 0 : Math.min(count, start + step);
+  return { page: current, pages, start, end, total: count, from: count ? start + 1 : 0, to: end };
+}
+
+function listPageItems(current, pages) {
+  if (pages <= 0) return [];
+  if (pages === 1) return [1];
+  const keep = new Set([1, pages]);
+  for (let n = current - 1; n <= current + 1; n += 1) {
+    if (n >= 1 && n <= pages) keep.add(n);
+  }
+  if (current <= 3) {
+    keep.add(2);
+    keep.add(3);
+  }
+  if (current >= pages - 2) {
+    keep.add(pages - 1);
+    keep.add(pages - 2);
+  }
+  const sorted = [...keep].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  const items = [];
+  let previous = 0;
+  for (const n of sorted) {
+    if (previous && n - previous > 1) items.push(null);
+    items.push(n);
+    previous = n;
+  }
+  return items;
+}
+
+function resetListPage() {
+  state.listPage = 1;
+  if (state.view === "list") state.listScroll = true;
+}
+
+function listPager(bounds, where) {
+  const items = listPageItems(bounds.page, bounds.pages);
+  const atStart = bounds.page <= 1;
+  const atEnd = bounds.pages === 0 || bounds.page >= bounds.pages;
+  const numbers = items.map((item) => (
+    item == null
+      ? `<li class="list-ellipsis" aria-hidden="true">…</li>`
+      : `<li><button type="button" class="list-page${item === bounds.page ? " is-on" : ""}" data-list-page="${item}" aria-label="第 ${item} 页，共 ${bounds.pages} 页"${item === bounds.page ? ' aria-current="page"' : ""}>${item}</button></li>`
+  )).join("");
+  const place = where === "bottom" ? "下方" : "上方";
+  return `<nav class="list-pager${where === "bottom" ? " is-bottom" : " is-top"}" data-list-nav="${where}" data-page="${bounds.page}" data-pages="${bounds.pages}" data-from="${bounds.from}" data-to="${bounds.to}" data-total="${bounds.total}" aria-label="词表翻页，${place}">
+      <div class="list-pager-row">
+        <button type="button" class="btn" data-list-page="prev" aria-label="上一页"${atStart ? " disabled" : ""}>上一页</button>
+        <ol class="list-pages">${numbers}</ol>
+        <button type="button" class="btn" data-list-page="next" aria-label="下一页"${atEnd ? " disabled" : ""}>下一页</button>
+      </div>
+      <p class="list-range">第 ${bounds.page} / ${bounds.pages} 页 · 第 ${bounds.from}–${bounds.to} 条，共 ${bounds.total} 条</p>
+    </nav>`;
+}
+
 function renderList() {
   const rows = filtered();
   renderCounts(rows);
+  const before = state.listPage;
+  const bounds = listBounds(rows.length, state.listPage, LIST_PAGE_SIZE);
+  state.listPage = bounds.page;
   const progress = loadProgress();
-  const shown = rows.slice(0, state.listLimit || 80);
   if (!rows.length) {
-    app.innerHTML = `<div class="panel empty"><h2>没有符合的词</h2><p>换一个筛选，或者把英语借词改成显示。</p></div>`;
+    const scroll = state.listScroll;
+    state.listScroll = false;
+    app.innerHTML = `<div class="panel empty" id="word-list"><h2>没有符合的词</h2><p>换一个筛选，或者把英语借词改成显示。</p><p class="list-range">第 0 / 0 页 · 共 0 条</p></div>`;
+    if (scroll) {
+      const start = document.getElementById("word-list");
+      if (start) start.scrollIntoView({ block: "start", inline: "nearest" });
+    }
     return;
   }
-  const more = shown.length < rows.length
-    ? `<p class="list-more"><button type="button" class="btn" data-more>再显示 80 个（还有 ${rows.length - shown.length}）</button></p>`
-    : "";
+  const shown = rows.slice(bounds.start, bounds.end);
+  const reading = readingVisible("list");
   app.innerHTML = `
-    ${more}
-    <div class="list">
-      ${shown.map((word) => `
-        <div class="row">
-          <button type="button" class="row-word" data-open="${esc(word.id)}">
-            <span class="rank">#${word.rank}</span>
-            <span class="w">${word.ruby ? yomiHtml(word.ruby, readingVisible("list")) : esc(word.word)}</span>
-          </button>
-          ${speakerButton(word, "word")}
-          <button type="button" class="row-meta" data-open="${esc(word.id)}">
-            <span class="g">${esc(word.gloss)}</span>
-            <span class="tags">${esc(word.goshu)}${word.englishLoan ? " · 英语读音" : ""}${progress[word.id] ? " · " + labelStatus(progress[word.id]) : ""}</span>
-          </button>
-        </div>`).join("")}
-    </div>
-    ${more}`;
+    <div id="word-list">
+      ${listPager(bounds, "top")}
+      <div class="list">
+        ${shown.map((word) => `
+          <div class="row">
+            <button type="button" class="row-word" data-open="${esc(word.id)}">
+              <span class="rank">#${word.rank}</span>
+              <span class="w">${word.ruby ? yomiHtml(word.ruby, reading) : esc(word.word)}</span>
+            </button>
+            ${speakerButton(word, "word")}
+            <button type="button" class="row-meta" data-open="${esc(word.id)}">
+              <span class="g">${esc(word.gloss)}</span>
+              <span class="tags">${esc(word.goshu)}${word.englishLoan ? " · 英语读音" : ""}${progress[word.id] ? " · " + labelStatus(progress[word.id]) : ""}</span>
+            </button>
+          </div>`).join("")}
+      </div>
+      ${listPager(bounds, "bottom")}
+    </div>`;
   bindSpeakers();
   app.querySelectorAll("[data-open]").forEach((button) => {
     button.addEventListener("click", () => jumpTo(button.dataset.open));
   });
-  app.querySelectorAll("[data-more]").forEach((button) => {
+  app.querySelectorAll("[data-list-page]").forEach((button) => {
     button.addEventListener("click", () => {
-      state.listLimit = (state.listLimit || 80) + 80;
+      if (button.disabled) return;
+      const raw = button.dataset.listPage;
+      let page = state.listPage;
+      if (raw === "prev") page -= 1;
+      else if (raw === "next") page += 1;
+      else page = Number(raw);
+      if (page === state.listPage) return;
+      state.listPage = page;
+      state.listScroll = true;
       render();
     });
   });
+  if (state.listScroll || bounds.page !== before) {
+    state.listScroll = false;
+    const start = document.getElementById("word-list");
+    if (start) start.scrollIntoView({ block: "start", inline: "nearest" });
+  }
 }
 
 function labelStatus(status) {
@@ -1040,9 +1129,10 @@ function syncControls() {
 function bind() {
   document.querySelectorAll(".views button").forEach((button) => {
     button.addEventListener("click", () => {
+      const enteringList = button.dataset.view === "list";
       state.view = button.dataset.view;
-      state.listLimit = 80;
       state.revealed = false;
+      if (enteringList) state.listScroll = true;
       render();
     });
   });
@@ -1051,14 +1141,15 @@ function bind() {
       state.list = button.dataset.list;
       state.index = 0;
       state.revealed = false;
+      resetListPage();
       render();
     });
   });
   $("q").addEventListener("input", () => {
     state.q = $("q").value;
     state.index = 0;
-    state.listLimit = 80;
     state.revealed = false;
+    resetListPage();
     render();
   });
   for (const id of ["goshu", "loan", "status"]) {
@@ -1066,6 +1157,7 @@ function bind() {
       state[id] = $(id).value;
       state.index = 0;
       state.revealed = false;
+      resetListPage();
       render();
     });
   }
@@ -1081,6 +1173,7 @@ function bind() {
   document.addEventListener("keydown", (event) => {
     const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "SELECT" || event.target.tagName === "TEXTAREA");
     if (typing || !state.data) return;
+    if (event.target.closest && event.target.closest("[data-list-nav]")) return;
     const deck = activeDeck();
     if (!deck.length) return;
     if (event.key === "ArrowRight") {

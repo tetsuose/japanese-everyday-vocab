@@ -442,8 +442,59 @@ input[type="search"], select {
 
 .card-nav { justify-content: space-between; margin-top: 16px; }
 .card-nav.is-top { margin-top: 0; margin-bottom: 14px; }
-.list-more { margin: 0 0 12px; }
-.list .list-more, .list + .list-more { margin-top: 12px; }
+#word-list { scroll-margin-top: 8px; max-width: 100%; }
+.list-pager { margin: 0 0 12px; max-width: 100%; }
+.list-pager.is-bottom { margin: 12px 0 0; }
+.list-pager-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  max-width: 100%;
+}
+.list-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  max-width: 100%;
+}
+.list-page {
+  min-width: 32px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper-2);
+  cursor: pointer;
+}
+.list-page.is-on {
+  background: var(--ink);
+  color: var(--paper-2);
+  border-color: var(--ink);
+}
+.list-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  min-width: 16px;
+  color: var(--muted);
+}
+.list-pager button:disabled { opacity: 0.4; cursor: default; }
+.list-page:focus-visible, .list-pager .btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.list-range {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 
 .list {
   display: flex;
