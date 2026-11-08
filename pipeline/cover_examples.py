@@ -939,6 +939,9 @@ def _to_past(zh, sense, pos, shifted):
     if "了" in zh:
         return zh
     if zh:
+        # 我以为昨天会下雨了 puts 了 on the thought. The thought itself is the past.
+        if zh.startswith(("我以为", "我觉得", "我想")):
+            return zh if zh.endswith("。") else _bare(zh) + "。"
         return _bare(zh) + "了。"
     return ""
 
@@ -1317,6 +1320,20 @@ def _from_genitive(word, item, sense, texts):
     return None
 
 
+def _bare_template(ja, item):
+    """今日は大です and これは大な話です name no real situation."""
+    surface = item.get("surface") or ""
+    if not ja or not surface:
+        return False
+    if ja in {f"今日は{surface}。", f"今日、{surface}。", f"昨日は{surface}。", f"今日は{surface}だ。"}:
+        return True
+    if ja.startswith("これは") and ja.endswith("な話です。"):
+        return True
+    if surface.endswith(("です", "じゃない", "だった", "で")) and f"を{surface}" in ja:
+        return True
+    return False
+
+
 def plan_inflection(word, item, texts, scene):
     handed = _hand(word, item)
     if handed:
@@ -1324,21 +1341,32 @@ def plan_inflection(word, item, texts, scene):
     sense = sense_of(word.get("gloss") or "")
     pos = word.get("pos") or ""
     skip = {word.get("word") or "", word.get("kana") or ""}
+    planned = None
     for sentence, chinese in texts or []:
         if _reuse_whole(sentence, chinese, item):
             if _accept(sentence, chinese, item, "" if item["kind"] in {"masu", "polite", "dict", "suru"} else _aff_zh_from_texts(texts)):
-                return sentence, chinese, "scene"
-    if scene:
+                planned = (sentence, chinese, "scene")
+                break
+    if planned is None and scene:
         rendered = _render(scene, item, sense, pos, skip, word)
         if rendered and _accept(rendered[0], rendered[1], item, _aff_zh_from_texts(texts)):
-            return rendered[0], rendered[1], "scene"
-    genitive = _from_genitive(word, item, sense, texts)
-    if genitive and _accept(genitive[0], genitive[1], item, _aff_zh_from_texts(texts)):
-        return genitive[0], genitive[1], "scene"
-    fresh = _fresh(word, item, sense, pos)
-    if fresh and _accept(fresh[0], fresh[1], item, _aff_zh_from_texts(texts)):
-        return fresh[0], fresh[1], "fresh"
-    return None
+            planned = (rendered[0], rendered[1], "scene")
+    if planned is None:
+        genitive = _from_genitive(word, item, sense, texts)
+        if genitive and _accept(genitive[0], genitive[1], item, _aff_zh_from_texts(texts)):
+            planned = (genitive[0], genitive[1], "scene")
+    if planned is None:
+        fresh = _fresh(word, item, sense, pos)
+        if fresh and _accept(fresh[0], fresh[1], item, _aff_zh_from_texts(texts)):
+            planned = (fresh[0], fresh[1], "fresh")
+    # A real scene stays. The bare template gives way to this word's argument.
+    if planned and not _bare_template(planned[0], item):
+        return planned
+    if item.get("kind") in {"ren", "polite", "dict", "nai", "past", "suru", "masu", "te"}:
+        framed = framed_clause(word.get("word") or "", pos, item.get("kind") or "", item.get("surface") or "", sense)
+        if framed and _accept(framed[0], framed[1], item, ""):
+            return framed[0], framed[1], "fresh"
+    return planned
 
 
 def _aff_zh_from_texts(texts):
@@ -1467,6 +1495,31 @@ def _stale(item):
         return True
     if "だは" in ja:
         return True
+    surface = item.get("surface") or ""
+    # 今日は大です / 今日、出発します / 今日はソフトだ。 have no argument.
+    if sample.get("source") == "fresh" and surface and ja in {
+        f"今日は{surface}。",
+        f"今日、{surface}。",
+        f"昨日は{surface}。",
+        f"今日は{surface}だ。",
+    }:
+        return True
+    # これは大な話です replaces the word with a dummy noun.
+    if ja.startswith("これは") and ja.endswith("な話です。"):
+        return True
+    # 我以为昨天会下雨了 puts 了 on the thought.
+    if ja == "昨日は雨だと思った。" and zh.endswith("了。"):
+        return True
+    # Old て tails on this batch (很同样 / 最低でも) are not this word's argument.
+    if surface:
+        from sense_batch import NA
+        heads = {row[0] for row in NA}
+        if item.get("kind") == "te" and any(surface.startswith(head + "で") for head in heads):
+            return True
+        # パスタにソースをたっぷりです treats an adverb as a copula.
+        if item.get("kind") in {"polite", "nai", "past"} and surface.endswith(("です", "じゃない", "だった")):
+            if any(f"を{head}" in ja and surface.startswith(head) for head in heads):
+                return True
     return False
 
 

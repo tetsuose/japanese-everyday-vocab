@@ -4,6 +4,9 @@ Readings are the fixed ones, not a generated 数字 + counter. Months follow NHK
 WORLD and the Tokyo University of Foreign Studies chart: 四月しがつ, 七月しちがつ,
 九月くがつ. Dates follow that same TUFS chart, including 一日ついたち, 十四日
 じゅうよっか, 十七日じゅうしちにち, 十九日じゅうくにち, 二十日はつか.
+A span of twenty days is also はつか, and 二十日間 is はつかかん
+(Kyoto University duration chart). Only 一日 splits: the date is ついたち
+and a one-day span is いちにち.
 People and age follow the usual learner table: 一人ひとり, 二人ふたり,
 四人よにん, 七人しちにん (ななにん is also said), 四歳よんさい, 七歳ななさい,
 二十歳はたち.
@@ -304,8 +307,8 @@ def document() -> dict:
     contrasts = [
         cell("一日", "ついたち", "一号", special=True),
         cell("一日", "いちにち", "一天"),
-        cell("二十日", "はつか", "二十号", special=True),
-        cell("二十日", "にじゅうにち", "二十天"),
+        cell("二十日", "はつか", "二十号，也是二十天", special=True),
+        cell("二十日間", "はつかかん", "二十天的一段时间", special=True),
         cell("四月", "しがつ", "四月份", special=True),
         cell("四ヶ月", "よんかげつ", "四个月"),
         cell("七月", "しちがつ", "七月份", special=True),
@@ -430,11 +433,16 @@ def document() -> dict:
             {
                 "id": "contrast",
                 "title": "同一个字，号和一段时间",
-                "lead": "月可以是「几月」，也可以是「几个月」。日可以是「几号」，也可以是「几天」。",
+                "lead": "四月しがつ，四个月よんかげつ。一号ついたち，一天いちにち。二十号和二十天都读はつか，二十日間读はつかかん。",
                 "example": sentence(
                     [("旅行", "りょこう"), ("は", "わ"), ("四ヶ月", "よんかげつ"), ("です", "です"), ("。", "")],
                     "旅行是四个月。四个月读よんかげつ，四月份才读しがつ。",
                     "りょこうはよんかげつです。",
+                ),
+                "example2": sentence(
+                    [("旅行", "りょこう"), ("は", "わ"), ("二十日間", "はつかかん"), ("です", "です"), ("。", "")],
+                    "旅行是二十天。二十天也读はつか，二十日間读はつかかん。",
+                    "りょこうははつかかんです。",
                 ),
                 "layout": "cards",
                 "items": contrasts,

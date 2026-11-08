@@ -360,6 +360,16 @@ class FormParadigms(unittest.TestCase):
         think_ja, think_zh = line("j1589350", "nai")
         self.assertIn("思わない", think_ja)
         self.assertIn("不觉得", think_zh)
+        thought_ja, thought_zh = line("j1589350", "ta")
+        self.assertIn("昨日は雨だと思った", thought_ja)
+        self.assertNotIn("下雨了", thought_zh)
+        self.assertIn("我以为昨天会下雨", thought_zh)
+        big_ja, big_zh = line("j2082450", "polite")
+        self.assertIn("影響は大です", big_ja)
+        self.assertNotIn("今天很大", big_zh)
+        leave_ja, leave_zh = line("j1340000", "polite")
+        self.assertIn("バスは七時に出発します", leave_ja)
+        self.assertIn("巴士七点出发", leave_zh)
 
         bare = 0
         suru_words = set()
@@ -382,7 +392,7 @@ class FormParadigms(unittest.TestCase):
                     elif word["pos"] == "verb":
                         verb_items += 1
         self.assertEqual(verb_items, 0)
-        self.assertEqual(len(suru_words), 695)
-        self.assertGreaterEqual(min_rank, 2518)
-        self.assertEqual(na_items, 535)
-        self.assertLess(bare, 2000)
+        self.assertEqual(len(suru_words), 655)
+        self.assertEqual(min_rank, 2774)
+        self.assertEqual(na_items, 199)
+        self.assertEqual(bare, 1475)

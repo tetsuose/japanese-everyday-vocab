@@ -51,7 +51,8 @@ class CompareTable(unittest.TestCase):
             ("dates", "二十四日", "二十四号"): "にじゅうよっか",
             ("dates", "何日", "几号"): "なんにち",
             ("contrast", "一日", "一天"): "いちにち",
-            ("contrast", "二十日", "二十天"): "にじゅうにち",
+            ("contrast", "二十日", "二十号，也是二十天"): "はつか",
+            ("contrast", "二十日間", "二十天的一段时间"): "はつかかん",
             ("contrast", "四ヶ月", "四个月"): "よんかげつ",
             ("contrast", "七ヶ月", "七个月"): "ななかげつ",
             ("contrast", "九ヶ月", "九个月"): "きゅうかげつ",
@@ -88,6 +89,19 @@ class CompareTable(unittest.TestCase):
             self.assertEqual(indexed[key]["reading"], reading, key)
         self.assertEqual(indexed[("parallel", "七人", "")]["alt"], "ななにん")
         self.assertEqual(indexed[("parallel", "二十歳", "")]["alt"], "にじゅっさい")
+
+    def test_twenty_day_duration_is_hatsuka(self):
+        doc = document()
+        blob = json.dumps(doc, ensure_ascii=False)
+        self.assertNotIn("にじゅうにち", blob)
+        contrast = next(section for section in doc["sections"] if section["id"] == "contrast")
+        by_zh = {item["zh"]: item["reading"] for item in contrast["items"]}
+        self.assertEqual(by_zh["一号"], "ついたち")
+        self.assertEqual(by_zh["一天"], "いちにち")
+        self.assertEqual(by_zh["二十号，也是二十天"], "はつか")
+        self.assertEqual(by_zh["二十天的一段时间"], "はつかかん")
+        self.assertIn("はつかかん", contrast["example2"]["speak"])
+        self.assertIn("二十天也读はつか", contrast["example2"]["zh"])
 
     def test_rejected_combinations_are_absent(self):
         banned = {"よんがつ", "なながつ", "きゅうがつ", "しにん", "よんにん", "とおつ", "いちつ", "きゅうつ"}
@@ -130,7 +144,7 @@ class CompareTable(unittest.TestCase):
         self.assertIn('data-view="compare"', html)
         self.assertIn("对照", html)
         self.assertIn("function renderCompare", app)
-        self.assertIn("data/compare.json?v=20261108-compare2", app)
+        self.assertIn("data/compare.json?v=20261108-compare3", app)
         self.assertIn("seikatsu-jp-progress-v1", app)
         self.assertIn("const SLOW_RATE = 0.6", speech)
         self.assertIn("speak(button.dataset.speak, SeikatsuSpeech.SLOW_RATE)", app)

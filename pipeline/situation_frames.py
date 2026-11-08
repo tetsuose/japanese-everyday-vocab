@@ -599,7 +599,7 @@ def _period(text):
 WORD_FRAMES = {}
 
 
-def _frame(word, before, zh, te_ja, te_zh, tail_zh, particle="", neg="", past="", past_ja="", set_tail=True):
+def _frame(word, before, zh, te_ja, te_zh, tail_zh, particle="", neg="", past="", past_ja="", set_tail=True, ren_ja="", ren_zh=""):
     WORD_FRAMES[word] = {
         "before": before,
         "particle": particle,
@@ -609,6 +609,8 @@ def _frame(word, before, zh, te_ja, te_zh, tail_zh, particle="", neg="", past=""
         "past_ja": past_ja,
         "te_ja": te_ja,
         "te_zh": te_zh,
+        "ren_ja": ren_ja,
+        "ren_zh": ren_zh,
     }
     if set_tail and word not in TAIL:
         TAIL[word] = (te_ja, tail_zh)
@@ -848,7 +850,15 @@ def _past_zh(frame):
 def framed_clause(word, pos, kind, surface, sense):
     """A full sentence with this word's required argument, or None."""
     frame = WORD_FRAMES.get(word or "")
-    if not frame or not surface or kind not in {"masu", "polite", "dict", "suru", "nai", "ta", "past", "te"}:
+    if not frame or not surface:
+        return None
+    if kind == "ren":
+        ren_ja = frame.get("ren_ja") or ""
+        ren_zh = frame.get("ren_zh") or ""
+        if surface in ren_ja and len(ren_ja) <= 80 and ren_zh and len(ren_zh) <= 70:
+            return ren_ja, _period(ren_zh)
+        return None
+    if kind not in {"masu", "polite", "dict", "suru", "nai", "ta", "past", "te"}:
         return None
     if frame["particle"]:
         if not any(surface.endswith(end) and len(surface) > len(end) for end in _SURU_ENDS):
@@ -882,3 +892,7 @@ def framed_clause(word, pos, kind, surface, sense):
 from valency_batch import apply_valency
 
 apply_valency(FULL_TE, TAIL, _frame, WORD_FRAMES)
+
+from sense_batch import apply_sense
+
+apply_sense(_frame, WORD_FRAMES)
