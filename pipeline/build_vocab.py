@@ -927,8 +927,10 @@ def apply_override(record: dict, overrides: list[dict]) -> None:
     rank = 99
     labels = set(record["labels"])
     for ov in overrides:
-        if ov.get("id") and ov["id"] == record["jmdictId"]:
-            if 0 < rank:
+        # An override that names an id belongs only to that entry.
+        # Otherwise よう / そう / たい steal the auxiliary onto a different word.
+        if ov.get("id"):
+            if ov["id"] == record["jmdictId"] and 0 < rank:
                 chosen, rank = ov, 0
             continue
         # Match the displayed headword or reading only. Alternate readings that

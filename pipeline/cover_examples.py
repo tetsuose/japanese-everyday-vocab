@@ -163,8 +163,11 @@ HAND = {
     ("j1485560", "suru"): ("売上が来年から飛躍する。", "销售额从明年起会大幅跃升。"),
     ("j1588140", "polite"): ("三時から先方と打ち合わせします。", "三点起会和对方碰头商量。"),
     ("j1588140", "suru"): ("三時から先方と打ち合わせする。", "三点起会和对方碰头商量。"),
-    ("j1593680", "polite"): ("その会社がこの分野で先駆けします。", "那家公司会在这个领域先行。"),
-    ("j1593680", "suru"): ("その会社がこの分野で先駆けする。", "那家公司会在这个领域先行。"),
+    ("j1593680", "polite"): ("その会社はこの分野の先駆けです。", "那家公司是这个领域的先驱。"),
+    ("j1605840", "polite"): ("彼は来ないようです。", "他好像不来了。"),
+    ("j1605840", "dict"): ("彼は来ないようだ。", "他好像不来了。"),
+    ("j1372650", "ta"): ("お酒を飲んで酔った。", "喝了酒就醉了。"),
+    ("j1372650", "te"): ("お酒を飲んで酔って、タクシーで帰りました。", "喝了酒醉了，坐出租车回去了。"),
     ("j1588790", "polite"): ("試合で友達が彼を援護します。", "朋友会在比赛里支援他。"),
     ("j1588790", "suru"): ("試合で友達が彼を援護する。", "朋友会在比赛里支援他。"),
     ("j1007720", "suru"): ("部屋をちゃんとする。", "把房间收拾好。"),
@@ -508,13 +511,26 @@ def _salvage_prefix(sentence):
     return chunk
 
 
+def _copula_on_verb(word, matched):
+    """ようだ / そうだ is the copula, not a verb ending to conjugate."""
+    if (word.get("pos") or "") != "verb":
+        return False
+    rest = matched.get("rest") or ""
+    shape = matched.get("shape") or ""
+    heads = {word.get("word") or "", word.get("kana") or ""}
+    heads.discard("")
+    if shape not in heads:
+        return False
+    return rest.startswith(("だ", "です"))
+
+
 def find_scene(word, pack, texts=None):
     shapes = _shapes(word, pack)
     texts = texts if texts is not None else _candidate_texts(word, pack)
     head = word.get("word") or ""
     for sentence, chinese in texts:
         matched = _match_shape(sentence, shapes)
-        if not matched:
+        if not matched or _copula_on_verb(word, matched):
             continue
         matched["zh"] = chinese
         matched["sentence"] = sentence
@@ -882,6 +898,11 @@ def _scene_neg(zh):
 def _negate(zh, sense):
     if not zh:
         return ""
+    # 会把鞋洗干净 must become 不会把……, not 会不把…….
+    if _bare(zh) in MODAL_PRESENT:
+        text = _neg_modal(zh)
+        if text:
+            return text if text.endswith(("。", "？", "！")) else text + "。"
     if sense.startswith(("不", "没")):
         if not sense or sense not in zh:
             return f"并不是{sense}。"
@@ -953,6 +974,10 @@ def _to_positive(zh, sense):
 
 
 def _to_past(zh, sense, pos, shifted):
+    if _bare(zh) in MODAL_PRESENT:
+        zh = _strip_modal(zh)
+        if zh and not zh.endswith(("。", "？", "！")):
+            zh += "。"
     if shifted or "今天" in zh or "明天" in zh:
         zh = (zh.replace("今天", "昨天").replace("今日", "昨天").replace("明天", "昨天")
               .replace("下个月", "上个月").replace("下個月", "上个月")
@@ -1251,7 +1276,124 @@ PRESENT_ZH = {
     ("j1403190", "polite"): ("人員を増強します。", "会增加人手。"),
     ("j1554110", "polite"): ("仕事と育児を両立します。", "会兼顾工作和育儿。"),
     ("j1250040", "polite"): ("環境問題を啓発します。", "会唤起人们对环境问题的注意。"),
+    # Nonpast ます / る whose Chinese had marked the event as already finished.
+    # The Japanese stays. Comparisons and 了2 (要…了、好极了、懂了) are not in this list.
+    ("j1510790", "masu"): ("予定が急に変わります。", "计划会突然变。"),
+    ("j1510790", "dict"): ("予定が急に変わる。", "计划会突然变。"),
+    ("j1195970", "masu"): ("約束の時間を過ぎます。", "会超过约定的时间。"),
+    ("j1195970", "dict"): ("約束の時間を過ぎる。", "会超过约定的时间。"),
+    ("j1303490", "masu"): ("桜が散ります。", "樱花会落。"),
+    ("j1303490", "dict"): ("桜が散る。", "樱花会落。"),
+    ("j1350040", "masu"): ("電気が消えます。", "灯会灭。"),
+    ("j1350040", "dict"): ("電気が消える。", "灯会灭。"),
+    ("j1448810", "masu"): ("ボールが頭に当たります。", "球会碰到头。"),
+    ("j1448810", "dict"): ("ボールが頭に当たる。", "球会碰到头。"),
+    ("j1212010", "masu"): ("池の水が干ます。", "池里的水会干。"),
+    ("j1212010", "dict"): ("池の水が干る。", "池里的水会干。"),
+    ("j1263120", "masu"): ("お風呂の湯が減ります。", "洗澡水会变少。"),
+    ("j1263120", "dict"): ("お風呂の湯が減る。", "洗澡水会变少。"),
+    ("j1602360", "masu"): ("窓を開けると、景色が広がります。", "一开窗，景色就会展开。"),
+    ("j1602360", "dict"): ("窓を開けると、景色が広がる。", "一开窗，景色就会展开。"),
+    ("j1226480", "masu"): ("今週は予定が詰まります。", "这周日程会排满。"),
+    ("j1226480", "dict"): ("今週は予定が詰まる。", "这周日程会排满。"),
+    ("j1378650", "masu"): ("誤解が生じます。", "会产生误会。"),
+    ("j1378650", "dict"): ("誤解が生じる。", "会产生误会。"),
+    ("j1471200", "masu"): ("古い紙を破ります。", "会把旧纸撕掉。"),
+    ("j1471200", "dict"): ("古い紙を破る。", "会把旧纸撕掉。"),
+    ("j1390930", "masu"): ("泥のついた靴を洗います。", "会把沾泥的鞋洗干净。"),
+    ("j1390930", "dict"): ("泥のついた靴を洗う。", "会把沾泥的鞋洗干净。"),
+    ("j1475720", "masu"): ("期限が迫ります。", "期限会临近。"),
+    ("j1475720", "dict"): ("期限が迫る。", "期限会临近。"),
+    ("j1497980", "masu"): ("試合に負けます。", "这场比赛会输。"),
+    ("j1497980", "dict"): ("試合に負ける。", "这场比赛会输。"),
+    ("j1532910", "masu"): ("夜中に急に電話が鳴ります。", "半夜电话会突然响。"),
+    ("j1532910", "dict"): ("夜中に急に電話が鳴る。", "半夜电话会突然响。"),
+    ("j1158210", "masu"): ("話が仕事の話題に移ります。", "话题会转到工作上。"),
+    ("j1158210", "dict"): ("話が仕事の話題に移る。", "话题会转到工作上。"),
+    ("j1281480", "masu"): ("嵐が畑の野菜を荒らします。", "暴风雨会糟蹋田里的蔬菜。"),
+    ("j1281480", "dict"): ("嵐が畑の野菜を荒らす。", "暴风雨会糟蹋田里的蔬菜。"),
+    ("j1604540", "masu"): ("月が満ちます。", "月亮会圆。"),
+    ("j1606020", "masu"): ("古い記憶がふと蘇ります。", "旧时的记忆会忽然浮现。"),
+    ("j1606020", "dict"): ("古い記憶がふと蘇る。", "旧时的记忆会忽然浮现。"),
+    ("j1001010", "polite"): ("名前をうっかりします。", "会不留神弄错名字。"),
+    ("j1001010", "suru"): ("約束をうっかりする。", "会一不留神忘掉约定。"),
+    ("j1480170", "masu"): ("この板は湿気で反ります。", "这块板会因潮湿翘起来。"),
+    ("j1480170", "dict"): ("この板は湿気で反るね。", "这块板会因潮湿翘起来。"),
+    ("j1000360", "polite"): ("この試合はあっさりします。", "这场比赛会轻易结束。"),
+    ("j1391100", "masu"): ("白いシャツが赤く染まります。", "白衬衫会染上红色。"),
+    ("j1391100", "dict"): ("白いシャツが赤く染まる。", "白衬衫会染上红色。"),
+    ("j2012540", "masu"): ("電車が動き出します。", "电车会开动。"),
+    ("j2012540", "dict"): ("電車が動き出す。", "电车会开动。"),
+    ("j1573390", "masu"): ("返事を躊躇います。", "回复时会犹豫。"),
+    ("j1573390", "dict"): ("返事を躊躇う。", "回复时会犹豫。"),
+    ("j1386710", "masu"): ("連絡が絶えます。", "联络会中断。"),
+    ("j1386710", "dict"): ("連絡が絶える。", "联络会中断。"),
+    ("j1179200", "masu"): ("缶が凹みます。", "罐子会凹进去。"),
 }
+
+# Affirmative Chinese just changed from a finished 了 to a modal 会.
+# Negatives and pasts of these lines have to follow that Chinese, not a new template.
+MODAL_PRESENT = {
+    "计划会突然变",
+    "会超过约定的时间",
+    "樱花会落",
+    "灯会灭",
+    "球会碰到头",
+    "池里的水会干",
+    "洗澡水会变少",
+    "一开窗，景色就会展开",
+    "这周日程会排满",
+    "会产生误会",
+    "会把旧纸撕掉",
+    "会把沾泥的鞋洗干净",
+    "期限会临近",
+    "这场比赛会输",
+    "半夜电话会突然响",
+    "话题会转到工作上",
+    "暴风雨会糟蹋田里的蔬菜",
+    "月亮会圆",
+    "旧时的记忆会忽然浮现",
+    "会不留神弄错名字",
+    "会一不留神忘掉约定",
+    "这块板会因潮湿翘起来",
+    "这场比赛会轻易结束",
+    "白衬衫会染上红色",
+    "电车会开动",
+    "回复时会犹豫",
+    "联络会中断",
+    "罐子会凹进去",
+    "喝酒会醉",
+}
+
+
+def _modal_hui(zh):
+    """Index of a modal 会. Leaves 不会, 机会, 会议, 一会儿, 社会, 会计."""
+    start = 0
+    while True:
+        index = (zh or "").find("会", start)
+        if index < 0:
+            return -1
+        prev = zh[index - 1] if index else ""
+        nxt = zh[index + 1] if index + 1 < len(zh) else ""
+        # An empty prev is a substring of every string. Only a real character counts.
+        if (prev and prev in "不机社") or (nxt and nxt in "议计儿话员") or (prev == "一" and nxt == "儿"):
+            start = index + 1
+            continue
+        return index
+
+
+def _neg_modal(zh):
+    index = _modal_hui(zh)
+    if index < 0:
+        return ""
+    return zh[:index] + "不会" + zh[index + 1:]
+
+
+def _strip_modal(zh):
+    index = _modal_hui(zh)
+    if index < 0:
+        return zh
+    return zh[:index] + zh[index + 1:]
 
 def _hand(word, item):
     row = HAND.get((word.get("id"), item.get("kind"), item.get("surface")))
@@ -1440,6 +1582,10 @@ def _render(scene, item, sense, pos, skip, word=None):
         zh = _bare(zh)
         if not zh or "吗" in zh or "？" in zh:
             return None
+        if zh in MODAL_PRESENT:
+            zh = _bare(_strip_modal(zh))
+            if zh and not zh.endswith("了"):
+                zh += "了"
         return f"{prefix}{surface}{tail_ja}", zh + tail_zh
     if kind == "ren":
         return f"これは{surface}話です。", f"这是{sense}的事。"
@@ -1572,7 +1718,44 @@ def plan_inflection(word, item, texts, scene):
         framed = framed_clause(word.get("word") or "", pos, item.get("kind") or "", item.get("surface") or "", sense)
         if framed and _accept(framed[0], framed[1], item, ""):
             return framed[0], framed[1], "fresh"
+    # Changing the polite Chinese must not drop the object and leave 今日は当たらない.
+    if planned is None or _bare_template(planned[0], item):
+        kept = _kept_scene(scene, item, sense)
+        if kept and _accept(kept[0], kept[1], item, ""):
+            return kept[0], kept[1], "scene"
     return planned
+
+
+def _kept_scene(scene, item, sense):
+    """Keep prefix+form when only the Chinese of that scene failed."""
+    if not scene or scene.get("mode") != "predicate":
+        return None
+    prefix = scene.get("prefix") or ""
+    surface = item.get("surface") or ""
+    if not prefix or not surface:
+        return None
+    ja = f"{prefix}{surface}。"
+    if surface not in ja:
+        return None
+    kind = item.get("kind") or ""
+    base = scene.get("zh") or ""
+    if kind == "nai":
+        zh = _negate(base, sense) or ""
+        if not any(mark in zh for mark in ("不", "没", "别", "未", "并非")):
+            zh = _scene_neg(base) or ""
+        if not any(mark in zh for mark in ("不", "没", "别", "未", "并非")):
+            if "会" in base and "不会" not in base and "机会" not in base and "会议" not in base:
+                zh = base.replace("会", "不会", 1)
+            else:
+                bare = _bare(base) or sense or "这样"
+                zh = f"并不是{bare}。"
+        if zh and not zh.endswith(("。", "？", "！")):
+            zh += "。"
+        return ja, zh
+    if kind in {"masu", "polite", "dict", "suru"} and base:
+        zh = base if base.endswith(("。", "？", "！")) else base + "。"
+        return ja, zh
+    return None
 
 
 def _aff_zh_from_texts(texts):

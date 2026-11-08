@@ -667,6 +667,24 @@ SENSE_NOT_SURU = {
             ("ren", "接名词", "后面接名词时用「の」。", "新婚の", "しんこんの"),
         ],
     },
+    "j1593680": {
+        "note": "「先駆けする」很少当作普通开口。日常说「この分野の先駆けです」。这里列这个说法，不列「します」。",
+        "rows": [
+            ("polite", "礼貌", "开口说「先駆けです」。不说「先駆けします」。", "先駆けです", "さきがけです"),
+        ],
+    },
+}
+
+
+# Not an independent verb. The polite row is a complete expression, not stem+ます.
+EXPRESSION_FORMS = {
+    "j1605840": {
+        "note": "「ようだ」是好像，也可以说做法。「ようです」是礼貌说法。这不是动词，不加ます，不说「よいます」。",
+        "rows": [
+            ("polite", "礼貌", "开口说「ようです」。不是「よいます」。", "ようです", "ようです"),
+            ("dict", "普通", "「ようだ」。不是动词的原形。", "ようだ", "ようだ"),
+        ],
+    },
 }
 
 
@@ -699,7 +717,6 @@ SURU_REGISTER = {
     "j1455100": "「特製する」少说。日常说「特製の」。词典里造这个东西的动词仍是这个意思，所以仍列「します」。",
     "j1328870": "「種別する」少说。日常说「種類に分ける」。这张卡的例句是垃圾的类别，动词是把垃圾分类，所以仍列「します」。",
     "j1343210": "「所在する」偏书面。日常说「ある」。意思是位于某处，所以仍列「します」。",
-    "j1593680": "「先駆けする」少说。日常说「先駆けになる」。意思相同，所以仍列「します」。",
     "j1586450": "日常更多说「あだ名をつける」。「あだ名する」仍是起外号，所以仍列「します」。",
     "j1193320": "「歌唱する」偏书面。日常说「歌う」。意思相同，所以仍列「します」。",
     "j1237080": "这张卡的例句是「失敗がいい教訓になった」，名词是得到的教训。「教訓する」是用话教训人，偏书面。意思相关，所以仍列「します」。",
@@ -720,7 +737,18 @@ def build_pack(word, pos_tags):
     note = ""
     kana = word.get("kana") or ""
     surface = word.get("word") or ""
-    if kind in VERB_CLASS:
+    if word.get("id") in EXPRESSION_FORMS:
+        spec = EXPRESSION_FORMS[word["id"]]
+        note = spec["note"]
+        for key, label, usage, written, new_kana in spec["rows"]:
+            item = _ruby_item(key, label, usage, written, new_kana)
+            if not item:
+                continue
+            if key in {"masu", "polite"}:
+                item["primary"] = True
+            item = _attach_examples(item, word, key)
+            items.append(item)
+    elif kind in VERB_CLASS:
         rows = _verb_items(kind, word, kana)
         if rows is None:
             note = "读音和词典标的变化方式对不上，这里不猜。"
