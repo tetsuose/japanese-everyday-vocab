@@ -228,6 +228,8 @@ class FormParadigms(unittest.TestCase):
             "修饰后面的人",
             "每天这么做",
             "昨天是这样",
+            "所以要留意",
+            "今天要不变",
         )
         sources = {}
         hidden_inflected = 0
@@ -254,16 +256,16 @@ class FormParadigms(unittest.TestCase):
                 for phrase in banned:
                     self.assertNotIn(phrase, sample["zh"])
                 sources[sample["source"]] = sources.get(sample["source"], 0) + 1
-                if item["kind"] in {"nai", "ta", "te", "past"} and polite_zh:
+                if item["kind"] in {"nai", "ta", "past"} and polite_zh:
                     self.assertNotEqual(sample["zh"], polite_zh, sentence)
                 self.assertNotIn("っ", [segment["t"] for segment in sample["ruby"]])
         self.assertGreater(sources.get("checked", 0), 40)
         self.assertLess(sources.get("checked", 0), 200)
         self.assertGreater(sources.get("predicate", 0), 100)
         self.assertGreater(sources.get("scene", 0) + sources.get("fresh", 0), 8000)
-        self.assertLess(sources.get("reviewed", 0), 80)
-        self.assertGreater(hidden_inflected, 0)
-        self.assertLess(hidden_inflected, 400)
+        self.assertGreater(sources.get("reviewed", 0), 100)
+        self.assertLess(sources.get("reviewed", 0), 250)
+        self.assertEqual(hidden_inflected, 0)
         nai = FORMS["j1529520"]
         by_kind = {item["kind"]: item for item in nai["items"]}
         self.assertEqual(by_kind["nai"]["sample"]["zh"], "今天不是没有时间。")

@@ -30,12 +30,12 @@ BANNED_ZH = (
     "明天这么说", "不太这样", "已经这样了", "这样之后", "这样，然后",
     "修饰后面的人", "每天这么做", "昨天是这样",
 )
-UNPLEASANT = ("冷", "热", "痛", "吵", "脏", "难", "累", "忙", "贵", "危险", "远", "慢", "苦", "臭", "暗", "窄", "重", "硬", "咸", "辣", "酸", "饿", "烦", "怕", "差", "坏", "严", "苦")
+UNPLEASANT = ("冷", "热", "痛", "吵", "脏", "难", "累", "忙", "贵", "危险", "远", "慢", "苦", "臭", "暗", "窄", "重", "硬", "咸", "辣", "酸", "饿", "烦", "怕", "差", "坏", "严", "无聊", "违法", "讨厌", "可疑", "难看", "难受", "难过", "困难", "麻烦", "糟糕", "可怕", "奇怪", "严格", "突然", "猛烈", "无能", "奇异", "恶劣", "凶恶", "可怜", "自暴自弃", "下流", "愚蠢")
 PLEASANT = ("好", "安静", "方便", "开心", "漂亮", "干净", "近", "快", "亮", "甜", "暖和", "凉快", "简单", "安全", "舒服", "美", "香", "软", "轻", "新", "强")
-STATIVE = ("有", "在", "需要", "知道", "懂", "会", "能", "像", "是", "存在", "要", "属于", "符合", "合适", "值")
+STATIVE = ("有", "在", "需要", "知道", "懂", "会", "能", "像", "好像", "似乎", "是", "存在", "要", "属于", "符合", "合适", "值")
 CHANGE = ("变成", "变", "成为", "成", "开始", "结束", "消失")
 MOVE = ("去", "来", "回", "到", "返回", "出发")
-GIVE = ("给", "送", "借", "教", "传")
+GIVE = ("给", "送", "教", "传")
 # する nouns whose gloss does not make a natural 「今天要X」 sentence.
 SURU_SKIP = {
     "关系", "意思", "结果", "存在", "战争", "预定", "功能", "计划", "限定", "纪念",
@@ -54,6 +54,93 @@ HAND = {
     ("j1529520", "past"): ("昨日は時間がなかった。", "昨天没有时间。"),
     ("j1529520", "te"): ("時間がなくて、今日は行けません。", "没有时间，所以今天去不成。"),
     ("j1529520", "write"): ("今日は時間が無い。", "今天没有时间。"),
+    # たい is an ending, shown on a real verb. It is not a sentence by itself.
+    ("j2017560", "dict"): ("水が飲みたい。", "想喝水。"),
+    ("j2017560", "nai"): ("水が飲みたくない。", "不想喝水。"),
+    ("j2017560", "past"): ("昨日は水が飲みたかった。", "昨天想喝水。"),
+    ("j2017560", "te"): ("水が飲みたくて、買いました。", "想喝水，所以买了。"),
+    ("j2016410", "polite"): ("夢みたいです。", "像做梦一样。"),
+    ("j2016410", "dict"): ("夢みたい。", "像做梦一样。"),
+    ("j2016410", "ren"): ("夢みたいな話です。", "像做梦一样的事。"),
+    ("j2016410", "nai"): ("夢みたいじゃない。", "并不像做梦。"),
+    ("j2016410", "past"): ("昨日は夢みたいだった。", "昨天像做梦一样。"),
+    ("j2016410", "te"): ("夢みたいで、信じられません。", "像做梦一样，不敢相信。"),
+    ("j1009470", "read"): ("雨ならば、中止です。", "要是下雨，就取消。"),
+    ("j2013800", "read"): ("全部飲んじゃう。", "全部喝掉。"),
+    # 兼ねない is the set pattern "might", not the negation of "hard to".
+    ("j1256520", "nai"): ("このままだと、事故になり兼ねない。", "这样下去，可能会出事。"),
+    ("j1256520", "ta"): ("本当のことは言い兼ねた。", "真话没好意思说。"),
+    ("j2772730", "nai"): ("この字は読みにくくない。", "这个字并不难读。"),
+    ("j1259950", "nai"): ("鍵が見当たらない。", "找不到钥匙。"),
+    ("j1552390", "nai"): ("この映画は流石じゃない。", "这部电影也不怎么样。"),
+    ("j1538560", "past"): ("昨日の旅は本当に愉快だった。", "昨天的旅行当时很愉快。"),
+    ("j1606620", "write", "我が"): ("我が家は駅に近い。", "我家离车站近。"),
+    ("j2839962", "write", "〇"): ("点数は〇です。", "分数是零。"),
+    ("j1342550", "write", "始めて"): ("始めてここに来ました。", "第一次来这里。"),
+    ("j1606800", "write", "割り"): ("成功率は五割りです。", "成功率有五成。"),
+    ("j1397450", "write", "組み"): ("この組みは五人です。", "这个班有五个人。"),
+    ("j1579260", "read", "さくじつ"): ("さくじつは雨でした。", "昨天是雨天。"),
+    ("j1488000", "write", "１００"): ("１００人が来ました。", "来了一百个人。"),
+    ("j1297250", "write", "造り"): ("この料理の造りは簡単です。", "这道菜的做法很简单。"),
+    ("j1270670", "write", "ご免"): ("遅れてご免ください。", "来晚了，对不起。"),
+    ("j2853889", "read", "けれども"): ("行きたいけれども、時間がない。", "想去，但是没有时间。"),
+    ("j1338400", "write", "出合い"): ("偶然の出合いでした。", "是一次偶然的相遇。"),
+    ("j1604130", "write", "祭"): ("夏の祭に行きます。", "去参加夏天的祭典。"),
+    ("j1294940", "write", "歳"): ("妹は八歳です。", "妹妹八岁。"),
+    ("j1007060", "write", "其れ程"): ("其れ程、遠くないです。", "没那么远。"),
+    ("j1598990", "write", "取り扱い"): ("荷物の取り扱いに注意します。", "搬运时小心对待。"),
+    ("j1598990", "write", "取扱い"): ("荷物の取扱いに注意します。", "搬运时小心对待。"),
+    ("j1215290", "write", "間も無く"): ("間も無く始まります。", "马上就要开始。"),
+    ("j1601690", "write", "引続き"): ("引続きお願いします。", "请继续。"),
+    ("j1188850", "write", "何時の間にか"): ("何時の間にか夜になりました。", "不知不觉就到晚上了。"),
+    ("j1011770", "write", "呆け"): ("ただの呆けです。", "只是犯傻。"),
+    ("j1531030", "write", "無理矢理"): ("無理矢理に食べました。", "硬是吃下去了。"),
+    ("j1557630", "write", "０"): ("答えは０です。", "答案是零。"),
+    ("j1557630", "write", "〇"): ("室温は〇度です。", "室温是零度。"),
+    ("j2430790", "read", "でい"): ("今日は記念のでいです。", "今天是纪念日。"),
+    ("j1545120", "write", "幼なじみ"): ("彼は幼なじみです。", "他是青梅竹马。"),
+    ("j1589590", "write", "終わり"): ("今日は仕事の終わりです。", "今天工作结束了。"),
+    ("j1004570", "write", "悉く"): ("計画は悉く失敗しました。", "计划全部失败了。"),
+    ("j1583000", "read", "はく"): ("文学のはくの話を聞きました。", "听了文学博士的讲座。"),
+    ("j1259220", "write", "見せ掛け"): ("見せ掛けの笑顔です。", "是表面上的笑。"),
+    ("j1597190", "write", "溜め息"): ("大きい溜め息をつきました。", "叹了一大口气。"),
+    ("j1611310", "write", "日替り"): ("今日の定食は日替りです。", "今天的套餐每天更换。"),
+    ("j1598970", "write", "捕われる"): ("噂に捕われる。", "被谣言束缚。"),
+    ("j1600460", "write", "乗換"): ("次の駅で乗換です。", "在下一站换乘。"),
+    ("j1600460", "write", "乗換え"): ("次の駅で乗換えです。", "在下一站换乘。"),
+    ("j1589730", "write", "買物"): ("今日は買物に行きます。", "今天去买东西。"),
+    ("j1592990", "write", "交替"): ("夜勤を交替します。", "轮换夜班。"),
+    ("j1524540", "read", "うもれる"): ("古い家が雪にうもれる。", "老房子被雪埋住。"),
+    ("j1612620", "read", "あちらこちら"): ("あちらこちらを歩きました。", "走了好多地方。"),
+    ("j1612620", "read", "あっちこっち"): ("あっちこっちを歩きました。", "走了好多地方。"),
+    ("j1612620", "suru"): ("休日はあちこちする。", "休息日到处走走。"),
+    ("j1579980", "read", "ちょうふく"): ("同じデータがちょうふくしています。", "同样的数据重复了。"),
+    ("j1560870", "read", "ろうえい"): ("内部の情報がろうえいしました。", "内部信息泄露了。"),
+    ("j1448800", "nai"): ("遅刻しても当たり前じゃない。", "迟到也不是理所当然的。"),
+    ("j1010530", "nai"): ("毎日ひたすらじゃない。", "并不是每天一个劲地做。"),
+    ("j1105000", "nai"): ("中身よりビジュアルじゃない。", "并不只是看外观。"),
+    ("j1425050", "nai"): ("この説明は中途半端じゃない。", "这个说明并不含糊。"),
+    ("j1317520", "nai"): ("彼は焼けじゃない。", "他并不是自暴自弃。"),
+    ("j1007720", "suru"): ("部屋をちゃんとする。", "把房间收拾好。"),
+    ("j1594400", "suru"): ("ねじをしっかりする。", "把螺丝拧紧。"),
+    ("j1013050", "suru"): ("温泉でゆっくりする。", "在温泉慢慢放松。"),
+    ("j1226360", "suru"): ("大きい音にびっくりする。", "被很大的声音吓一跳。"),
+    ("j1304420", "suru"): ("ここで暫くする。", "在这里待一会儿。"),
+    ("j1002910", "suru"): ("失礼な言葉にかっとする。", "听到无礼的话一下子火了。"),
+    ("j1091130", "suru"): ("赤ちゃんがにこにこする。", "婴儿笑眯眯的。"),
+    ("j1003400", "suru"): ("部屋をきちんとする。", "把房间收拾整齐。"),
+    ("j1006120", "suru"): ("掃除をすると頭がすっきりする。", "打扫完，脑子就清爽了。"),
+    ("j1008990", "suru"): ("この問題をどうにかする。", "总得把这个问题解决掉。"),
+    ("j1003500", "suru"): ("星がきらきらする。", "星星闪闪发光。"),
+    ("j1001010", "suru"): ("約束をうっかりする。", "一不留神把约定忘了。"),
+    ("j1011660", "suru"): ("合格してほっとする。", "考上了，松了口气。"),
+    ("j1000360", "suru"): ("このスープはあっさりする。", "这汤味道清淡。"),
+    ("j1003420", "suru"): ("時間をきっちりする。", "把时间卡准。"),
+    ("j1005020", "suru"): ("お腹がごろごろする。", "肚子咕噜响。"),
+    ("j1005870", "suru"): ("動かずにじっとする。", "一动不动地待着。"),
+    ("j2010000", "suru"): ("休日は家でゆったりする。", "休息日在家放松。"),
+    ("j2038220", "suru"): ("午後は家でまったりする。", "下午在家悠闲地待着。"),
+    ("j1009620", "suru"): ("何か思い出してにやにやする。", "想起什么就嘿嘿地笑。"),
 }
 
 # Readings that are real in a set phrase, and wrong if pasted onto 三時 / 四時.
@@ -86,6 +173,57 @@ SURU_HAND = {
     ("j1156800", "suru"): ("この言葉は何を意味するのか。", "这个词是什么意思？"),
     ("j1215810", "polite"): ("この話は前の話と関係します。", "这件事和之前的事有关联。"),
     ("j1215810", "suru"): ("この話は前の話と関係する。", "这件事和之前的事有关联。"),
+    # Bookish or transitive する nouns. Each sentence names the real object.
+    ("j1254690", "polite"): ("無理をすると、けがに結果します。", "硬撑下去，结果会受伤。"),
+    ("j1254690", "suru"): ("無理をすると、けがに結果する。", "硬撑下去，结果会受伤。"),
+    ("j1390360", "polite"): ("隣の国と戦争します。", "和邻国开战。"),
+    ("j1390360", "suru"): ("隣の国と戦争する。", "和邻国开战。"),
+    ("j1543240", "polite"): ("来月、旅行を予定します。", "计划下个月去旅行。"),
+    ("j1543240", "suru"): ("来月、旅行を予定する。", "计划下个月去旅行。"),
+    ("j1221130", "polite"): ("このボタンは、まだ機能します。", "这个按钮还能用。"),
+    ("j1221130", "suru"): ("このボタンは、まだ機能する。", "这个按钮还能用。"),
+    ("j1252090", "polite"): ("新しい店を計画します。", "计划开一家新店。"),
+    ("j1252090", "suru"): ("新しい店を計画する。", "计划开一家新店。"),
+    ("j1264670", "polite"): ("参加人数を限定します。", "限定参加人数。"),
+    ("j1264670", "suru"): ("参加人数を限定する。", "限定参加人数。"),
+    ("j1223340", "polite"): ("卒業を記念します。", "纪念毕业。"),
+    ("j1223340", "suru"): ("卒業を記念する。", "纪念毕业。"),
+    ("j1216060", "polite"): ("この話は事件と関連します。", "这件事和那个事件有关。"),
+    ("j1216060", "suru"): ("この話は事件と関連する。", "这件事和那个事件有关。"),
+    ("j1021750", "polite"): ("将来の仕事をイメージします。", "想象将来的工作。"),
+    ("j1021750", "suru"): ("将来の仕事をイメージする。", "想象将来的工作。"),
+    ("j1219910", "polite"): ("合格を希望します。", "希望能考上。"),
+    ("j1219910", "suru"): ("合格を希望する。", "希望能考上。"),
+    ("j1236950", "polite"): ("親が子どもを教育します。", "父母教育孩子。"),
+    ("j1236950", "suru"): ("親が子どもを教育する。", "父母教育孩子。"),
+    ("j1055000", "polite"): ("お店が客にサービスします。", "店家为客人提供服务。"),
+    ("j1055000", "suru"): ("お店が客にサービスする。", "店家为客人提供服务。"),
+    ("j1082900", "polite"): ("ポスターをデザインします。", "设计海报。"),
+    ("j1082900", "suru"): ("ポスターをデザインする。", "设计海报。"),
+    ("j1251270", "polite"): ("海外生活を経験します。", "体验海外生活。"),
+    ("j1251270", "suru"): ("海外生活を経験する。", "体验海外生活。"),
+    ("j1250190", "polite"): ("会社と契約します。", "和公司签合同。"),
+    ("j1250190", "suru"): ("会社と契約する。", "和公司签合同。"),
+    ("j1412170", "polite"): ("クラスを代表します。", "代表班级。"),
+    ("j1412170", "suru"): ("クラスを代表する。", "代表班级。"),
+    ("j1392190", "polite"): ("来月、市長を選挙します。", "下个月选举市长。"),
+    ("j1392190", "suru"): ("来月、市長を選挙する。", "下个月选举市长。"),
+    ("j1310410", "polite"): ("海岸に休憩所を施設します。", "在海边设立休息处。"),
+    ("j1310410", "suru"): ("海岸に休憩所を施設する。", "在海边设立休息处。"),
+    ("j1156640", "polite"): ("危険を意識します。", "意识到危险。"),
+    ("j1156640", "suru"): ("危険を意識する。", "意识到危险。"),
+    ("j1261190", "polite"): ("事故は速度の出し過ぎに原因します。", "事故是因为开得太快。"),
+    ("j1261190", "suru"): ("事故は速度の出し過ぎに原因する。", "事故是因为开得太快。"),
+    ("j1212330", "polite"): ("足の痛みを感覚します。", "感觉到脚痛。"),
+    ("j1212330", "suru"): ("足の痛みを感覚する。", "感觉到脚痛。"),
+    ("j1386020", "polite"): ("橋を設計します。", "设计桥梁。"),
+    ("j1386020", "suru"): ("橋を設計する。", "设计桥梁。"),
+    ("j1386070", "polite"): ("部屋にエアコンを設備します。", "给房间装上空调。"),
+    ("j1386070", "suru"): ("部屋にエアコンを設備する。", "给房间装上空调。"),
+    ("j1379310", "polite"): ("この病院で多くの赤ちゃんが生誕します。", "许多婴儿在这家医院出生。"),
+    ("j1379310", "suru"): ("この病院で多くの赤ちゃんが生誕する。", "许多婴儿在这家医院出生。"),
+    ("j1400860", "polite"): ("睡眠と成績は相関します。", "睡眠和成绩相关。"),
+    ("j1400860", "suru"): ("睡眠と成績は相関する。", "睡眠和成绩相关。"),
 }
 
 INDEX = {}
@@ -162,6 +300,16 @@ def can_cut_scene(prefix, surface):
         "なる", "する", "なります", "します", "なった", "した", "なって", "して",
         "ならない", "しない", "ならないです", "なったり",
     }:
+        return True
+    # 夢みたい / 子供たち: the form is kana and the host before it is a kanji word.
+    if (
+        prefix
+        and surface
+        and _is_kanji(prefix[-1])
+        and not _is_kanji(surface[0])
+        and surface not in SHORT_DANGER
+        and len(surface) >= 2
+    ):
         return True
     return False
 
@@ -261,8 +409,12 @@ def _match_shape(sentence, shapes):
             if index < 0:
                 break
             start = index + 1
+            rest = body[index + len(shape):]
+            final = rest in SOFT_REST or rest == "" or (rest.startswith(("ね", "よ", "か")) and len(rest) <= 2)
+            # 水が飲みたいです: the form is the predicate even when the stem ends in kana.
             if not can_cut_scene(body[:index], shape):
-                continue
+                if not final or shape in SHORT_DANGER or len(shape) < 2:
+                    continue
             rest = body[index + len(shape):]
             final = 1 if rest in SOFT_REST or (rest.startswith(("ね", "よ", "か")) and len(rest) <= 2) else 0
             score = (final, len(shape), index)
@@ -435,7 +587,7 @@ def _fold_no(parts):
 
 
 def _slots(parts):
-    slots = {"obj": "", "target": "", "place": "", "subject": ""}
+    slots = {"obj": "", "target": "", "place": "", "subject": "", "means": ""}
     for index, part in enumerate(parts):
         if part[0] != "p" or index == 0 or parts[index - 1][0] != "w":
             continue
@@ -446,14 +598,20 @@ def _slots(parts):
         elif particle in {"に", "へ"}:
             slots["target"] = noun
         elif particle == "で":
-            slots["place"] = noun
+            if noun.endswith("语"):
+                slots["means"] = noun
+            else:
+                slots["place"] = noun
         elif particle in {"が", "は"}:
             slots["subject"] = noun
     return slots
 
 
 def _core(sense, slots, polarity):
-    place = f"在{slots['place']}" if slots["place"] else ""
+    if slots.get("means"):
+        place = f"用{slots['means']}"
+    else:
+        place = f"在{slots['place']}" if slots["place"] else ""
     subject = slots["subject"]
     obj = slots["obj"]
     if sense in {"有", "在"} and (slots["subject"] or slots["place"] or slots["target"]):
@@ -514,8 +672,31 @@ def compose_zh(prefix, sense, polarity, skip):
     return text + "。"
 
 
+def _neg_phrase(sense):
+    """Chinese for the negative of this gloss, without 不有 / 不很 / 不无."""
+    if not sense:
+        return "不是"
+    if sense.startswith("很有"):
+        return "没有" + sense[2:]
+    if sense.startswith("很") and len(sense) > 1:
+        return "不" + sense[1:]
+    if sense.startswith(("有", "无", "毫", "未")):
+        return "不是" + sense
+    if sense.startswith(("不", "没")):
+        return "并不是" + sense
+    if sense.endswith("地") and len(sense) > 1:
+        return "不是" + sense[:-1] + "的"
+    return "不" + sense
+
+
 def _degree(sense):
     if not sense or sense.startswith(("很", "太", "真", "不", "没", "非常", "比较", "有点", "挺")):
+        return sense
+    if sense.endswith(("的", "地")):
+        return sense
+    if sense.startswith(("最", "更", "比较", "相当", "非常", "挺", "十分")):
+        return sense
+    if any(token in sense for token in ("擅自", "乱七八糟", "自动", "色情", "法律")):
         return sense
     return "很" + sense
 
@@ -540,39 +721,100 @@ def _shift_prefix(prefix):
     return prefix, changed
 
 
+def _sense_is(sense, items):
+    """Match a gloss to a short list without treating 好 inside 友好 as 好."""
+    if not sense:
+        return False
+    for item in items:
+        if len(item) == 1:
+            if sense == item:
+                return True
+        elif sense == item or sense.startswith(item):
+            return True
+    return False
+
+
+def _negative_sense(sense):
+    if not sense:
+        return False
+    if sense.startswith(("不", "没", "未")):
+        return True
+    if _sense_is(sense, UNPLEASANT):
+        return True
+    if any(len(item) >= 2 and item in sense for item in UNPLEASANT):
+        return True
+    return any(ch in sense for ch in "难坏危痛脏乱丑差糟厌烦怕苦臭累违罪恶劣吵闷傻笨懒毒")
+
+
+def _cognitive(sense):
+    if not sense:
+        return False
+    return any(token in sense for token in ("想", "认为", "觉得", "知道", "忘记", "记得", "意识到"))
+
+
+def _involuntary(sense):
+    if not sense:
+        return False
+    return any(token in sense for token in (
+        "发生", "出现", "消失", "死", "病", "痛", "慌", "茫然", "剩下", "落下",
+        "下降", "上涨", "漏", "塌", "沸腾", "下雨", "刮风", "改变", "不一样",
+        "出生", "诞生", "前往", "通往", "通向", "朝向", "飘", "漂",
+    ))
+
+
 def _te_tail(sense, pos, prefix=""):
+    """A second clause that can follow this word.
+
+    てみる is only for an action a person can try. States, feelings that
+    just happen, and unpleasant adjectives do not become 「试试看」 or 「所以挺好」.
+    """
     if pos in {"i-adj", "na-adj"}:
-        if any(item in (sense or "") for item in UNPLEASANT):
-            return "、家にいます。", "，所以先待在家里。"
-        if any(item in (sense or "") for item in PLEASANT):
-            return "、出かけます。", "，所以出门。"
-        return "、予定を変えます。", "，所以改一下安排。"
-    if any(item in (sense or "") for item in ("吃", "喝", "食", "饮", "飲")):
+        if _negative_sense(sense):
+            return "、困ります。", "，所以很为难。"
+        if "想" in (sense or ""):
+            return "、探します。", "，所以去找。"
+        if "喜欢" in (sense or "") or (sense or "").startswith("爱"):
+            return "、選びます。", "，所以选这个。"
+        if _sense_is(sense, PLEASANT):
+            return "、よかったです。", "，所以挺好。"
+        return "、一目で分かります。", "，一看就知道。"
+    if _negative_sense(sense):
+        return "、困ります。", "，所以很为难。"
+    if (sense or "").startswith("借"):
+        return "、返します。", "，再还。"
+    if _cognitive(sense):
+        return "、そう話しました。", "，我是这么说的。"
+    if _involuntary(sense):
+        return "、仕方ないです。", "，所以没办法。"
+    if _stative(sense, pos) or sense in {"会", "能", "明白", "知道", "懂", "有", "在", "需要", "像", "茫然", "慌"}:
+        return "、よかったです。", "，所以挺好。"
+    if _sense_is(sense, ("吃", "喝", "食")):
         return "、片付けます。", "，然后收拾一下。"
-    if any(item in (sense or "") for item in MOVE):
+    if _sense_is(sense, MOVE):
         return "、連絡します。", "，再联系。"
-    if any(item in (sense or "") for item in ("说", "写", "读", "看", "听", "问", "話", "書")):
+    if _sense_is(sense, ("说", "写", "读", "看", "听", "问")):
         return "、確認します。", "，再确认一下。"
-    if any(item in (sense or "") for item in GIVE):
+    if _sense_is(sense, GIVE):
         return "、礼を言います。", "，然后道谢。"
-    if any(item in (sense or "") for item in ("死", "杀", "殺", "亡", "失败", "失敗", "壊", "忘")):
-        return "、そこで終わりです。", "，到这里就结束了。"
-    if "变" in (sense or "") or (sense or "").startswith("成"):
+    if _sense_is(sense, ("变成", "变暖", "变冷", "变好", "变多", "变少", "成为")):
         return "、過ごしやすくなります。", "，就舒服多了。"
-    if "を" in (prefix or ""):
-        return "、終わります。", "，就做完了。"
-    return "、次へ進みます。", "，然后继续。"
+    return "みます。", "，试试看。"
 
 
 def _negate(zh, sense):
     if not zh:
         return ""
     if sense.startswith(("不", "没")):
-        if f"很{sense}" in zh:
-            return zh.replace(f"很{sense}", f"并不是{sense}", 1)
-        if sense in zh:
-            index = zh.find(sense)
-            return zh[:index] + "并不是" + zh[index:]
+        if not sense or sense not in zh:
+            return f"并不是{sense}。"
+        index = zh.find(sense)
+        prefix = zh[:index]
+        for tail in ("感到", "觉得", "显得", "变成", "用着", "看着", "有点", "有点儿", "稍微", "太", "很", "到", "得", "是", "就", "着"):
+            if prefix.endswith(tail):
+                prefix = prefix[:-len(tail)]
+        prefix = prefix.rstrip("的，, ")
+        if prefix:
+            return prefix + "并不是" + sense + "。"
         return f"并不是{sense}。"
     if sense.startswith("非常") and sense in zh:
         return zh.replace(sense, "不是" + sense, 1)
@@ -580,6 +822,10 @@ def _negate(zh, sense):
         if sense in zh:
             return zh.replace(sense, "并不是" + sense, 1)
         return f"并不是{sense}。"
+    if sense.startswith("很有") and sense in zh:
+        return zh.replace(sense, "没有" + sense[2:], 1)
+    if sense.startswith("很") and len(sense) > 1 and sense in zh:
+        return zh.replace(sense, "不" + sense[1:], 1)
     if sense and sense in zh:
         index = zh.find(sense)
         prev = zh[index - 1] if index else ""
@@ -701,7 +947,7 @@ def _polarity_zh(scene, item, sense, pos, skip):
     if kind == "ren":
         if sense.startswith(("不", "没")):
             return f"还是{sense}的好。"
-        return f"还是{sense}一些好。"
+        return f"还是{sense}的好。"
     return ""
 
 
@@ -718,12 +964,16 @@ def _accept(ja, zh, item, aff_zh):
     surface = item.get("surface") or ""
     if surface and re.search(r"[むるくすつぬぶぐ]は" + re.escape(surface), ja or ""):
         return False
-    if any(piece in zh for piece in ("很很", "不非常", "不难以", "难以了", "可是电", "和突然", "不到底", "要不变", "不找到", "电不", "好很", "不做不到")):
+    if "だは" in (ja or ""):
         return False
-    if "昨天" in zh and "昨日" not in ja and "きのう" not in ja:
+    if any(piece in zh for piece in ("很很", "不非常", "不难以", "难以了", "可是电", "和突然", "不到底", "要不变", "不找到", "电不", "好很", "不做不到", "不很多", "不很棒")):
         return False
-    if "明天" in zh and "明日" not in ja and "あした" not in ja and "あす" not in ja:
-        return False
+    kind_now = item.get("kind")
+    if kind_now not in {"read", "write"}:
+        if "昨天" in zh and "昨日" not in ja and "きのう" not in ja:
+            return False
+        if "明天" in zh and "明日" not in ja and "あした" not in ja and "あす" not in ja:
+            return False
     if "要不变" in zh or "今天要不变" in zh:
         return False
     for phrase in BANNED_ZH:
@@ -773,20 +1023,18 @@ def _fresh(word, item, sense, pos):
         return None
     if "…" in gloss or "..." in gloss:
         return None
-    if kind == "nai" and len(sense) >= 4 and pos not in {"verb", "suru"}:
-        return None
     if pos == "suru" and sense in SURU_SKIP:
         return None
     if pos == "n" or (kind == "polite" and surface.endswith("です") and pos == "n"):
         return f"{word.get('word')}です。", f"是{sense}。"
     if kind == "ren":
         if sense.startswith(("不", "没")):
-            return f"{surface}ほうがいいです。", f"还是{sense}的好。"
-        return f"{surface}ほうがいいです。", f"还是{sense}一些好。"
+            return f"これは{surface}話です。", f"这是{sense}的事。"
+        return f"これは{surface}話です。", f"这是{sense}的事。"
     if pos in {"i-adj", "na-adj"}:
         if kind in {"polite", "dict"}:
             if pos == "na-adj" and kind == "dict":
-                ja = f"ここは{surface}だ。"
+                ja = f"今日は{surface}だ。"
             elif kind == "dict":
                 ja = f"今日は{surface}。"
             else:
@@ -795,9 +1043,7 @@ def _fresh(word, item, sense, pos):
                 return ja, f"今天{sense}。"
             return ja, f"今天{_degree(sense)}。"
         if kind == "nai":
-            if sense.startswith(("不", "没")) or sense in {"不", "没有", "没"}:
-                return f"今日は{surface}。", f"今天并不是{sense}。"
-            return f"今日は{surface}。", f"今天不{sense}。"
+            return f"今日は{surface}。", f"今天{_neg_phrase(sense)}。"
         if kind == "past":
             if sense.startswith(("不", "没")):
                 return f"昨日は{surface}。", f"昨天{sense}。"
@@ -808,11 +1054,11 @@ def _fresh(word, item, sense, pos):
             return f"{surface}{tail_ja}", f"{base}{tail_zh}"
     if pos == "verb" or kind in {"masu", "nai", "ta", "te", "dict"}:
         if kind in {"masu", "dict", "polite"}:
-            return f"今日は{surface}。", f"今天要{sense}。"
+            return f"今日は{surface}。", f"今天{sense}。"
         if kind == "nai":
-            if sense.startswith(("不", "没")):
-                return f"今日は{surface}。", f"今天并不是{sense}。"
-            return f"今日は{surface}。", f"今天不{sense}。"
+            return f"今日は{surface}。", f"今天{_neg_phrase(sense)}。"
+        if kind == "suru":
+            return f"今日は{surface}。", f"今天{sense}。"
         if kind in {"ta", "past"}:
             if _stative(sense, pos):
                 return f"昨日は{surface}。", f"昨天{sense}。"
@@ -821,18 +1067,26 @@ def _fresh(word, item, sense, pos):
             tail_ja, tail_zh = _te_tail(sense, pos)
             return f"{surface}{tail_ja}", f"{sense}{tail_zh}"
     if pos == "suru":
-        return f"今日、{surface}。", f"今天要{sense}。"
+        return f"今日、{surface}。", f"今天{sense}。"
     if kind == "polite" and surface.endswith("です"):
         return f"{surface}。", f"是{sense}。"
     return None
 
 
-def _extends_form(rest):
-    """The shorter surface is only the stem of a longer form in this sentence."""
-    return rest.startswith((
+def _extends_form(rest, surface=""):
+    """The shorter surface is only the stem of a longer form in this sentence.
+
+    好きで is the start of 好きです, not the connective で. 読んでいます really
+    does use the て form, so a following い is kept.
+    """
+    if rest.startswith((
         "です", "ます", "ました", "ません", "だ", "だった", "じゃない",
         "ない", "かった", "くない", "くて", "ました", "て", "た", "で",
-    ))
+    )):
+        return True
+    if surface.endswith("で") and rest.startswith("す"):
+        return True
+    return False
 
 
 def _reuse_whole(sentence, chinese, item):
@@ -841,7 +1095,7 @@ def _reuse_whole(sentence, chinese, item):
     index = _find_span(body, surface)
     if index < 0:
         return False
-    if _extends_form(body[index + len(surface):]):
+    if _extends_form(body[index + len(surface):], surface):
         return False
     if item["kind"] in {"masu", "polite", "dict", "suru", "ren"} and _morphology_neg(sentence, surface):
         return False
@@ -861,7 +1115,7 @@ def _render(scene, item, sense, pos, skip):
         noun = scene.get("noun") or ""
         noun_zh = INDEX.get(noun) or ""
         if kind == "ren":
-            return f"{surface}ほうがいいです。", (f"还是{sense}的好。" if sense.startswith(("不", "没")) else f"还是{sense}一些好。")
+            return f"これは{surface}話です。", f"这是{sense}的事。"
         if pos == "na-adj" and kind == "dict":
             ja = f"{noun}は{surface}だ。"
         elif kind in {"ta", "past"}:
@@ -906,7 +1160,7 @@ def _render(scene, item, sense, pos, skip):
             return None
         return f"{prefix}{surface}{tail_ja}", zh + tail_zh
     if kind == "ren":
-        return f"{surface}ほうがいいです。", (f"还是{sense}的好。" if sense.startswith(("不", "没")) else f"还是{sense}一些好。")
+        return f"これは{surface}話です。", f"这是{sense}的事。"
     zh = _polarity_zh(scene, item, sense, pos, skip)
     if not zh:
         return None
@@ -955,8 +1209,8 @@ def _from_genitive(word, item, sense, texts):
             return f"{noun}は{surface}{tail_ja}", label + tail_zh
         if kind == "ren":
             if sense.startswith(("不", "没")):
-                return f"{surface}ほうがいいです。", f"还是{sense}的好。"
-            return f"{surface}ほうがいいです。", f"还是{sense}一些好。"
+                return f"これは{surface}話です。", f"这是{sense}的事。"
+            return f"これは{surface}話です。", f"这是{sense}的事。"
     return None
 
 
@@ -1022,6 +1276,10 @@ def plan_write(word, item, pack, texts=None):
     if not alt:
         return None
     for sentence, chinese in _ordered_texts(texts, word, pack):
+        head = word.get("word") or ""
+        if head and alt.startswith(head) and alt in sentence and _accept(sentence, chinese, item, ""):
+            # 我が家 already uses the spelling 我が. Do not replace 我 inside it.
+            return sentence, chinese, "scene"
         for source in (word.get("word") or "", word.get("kana") or ""):
             if not source or source == alt:
                 continue
@@ -1040,6 +1298,9 @@ def plan_write(word, item, pack, texts=None):
 
 
 def plan_read(word, item, pack, texts=None):
+    handed = _hand(word, item)
+    if handed:
+        return handed
     alt = item.get("surface") or ""
     fixed = READING_FIXED.get((word.get("word") or "", alt))
     if fixed and alt in fixed[0]:
@@ -1057,6 +1318,14 @@ def plan_read(word, item, pack, texts=None):
             zh = compose_zh(scene.get("prefix") or "", sense_of(word.get("gloss") or ""), "aff", {word.get("word"), word.get("kana")}) or ""
         if zh and _accept(ja, zh, item, ""):
             return ja, zh, "scene"
+    # A reading of a noun or adverb can sit inside one ordinary sentence.
+    pos = word.get("pos") or ""
+    sense = sense_of(word.get("gloss") or "")
+    if pos in {"n", "adv", "na-adj", "num"} and len(alt) >= 2 and sense and "…" not in sense and "..." not in sense:
+        ja = f"{alt}の話をしました。"
+        zh = f"聊了{sense}的事。"
+        if _accept(ja, zh, item, ""):
+            return ja, zh, "fresh"
     return None
 
 
@@ -1065,6 +1334,13 @@ def _attach(word, item, planned):
         _skip(word, item, "no-sentence")
         return
     ja, zh, source = planned
+    zh = (zh.replace("的的", "的").replace("不有", "不是有").replace("不无", "并非无").replace("不毫", "并非毫"))
+    zh = re.sub(
+        r"(?<![这那一两几每])把([^不，。]{1,12})不",
+        r"不把\1",
+        zh,
+    )
+    zh = re.sub(r"用(日语|英语|汉语|中文|法语|德语|韩语|俄语)不", r"不用\1", zh)
     _finish_sample(item, ja, zh, source)
     if not item.get("sample"):
         _skip(word, item, "alignment")
@@ -1073,11 +1349,28 @@ def _attach(word, item, planned):
             SKIPS[-1]["zh"] = zh
 
 
+def _stale(item):
+    """Scene and fresh lines from the shared tails are rewritten. Checked lines stay."""
+    sample = item.get("sample")
+    if not sample or sample.get("source") not in {"scene", "fresh"}:
+        return False
+    zh = sample.get("zh") or ""
+    ja = sample.get("speak") or "".join(segment.get("t", "") for segment in sample.get("ruby") or [])
+    if any(piece in zh for piece in ("今天要", "就做完了", "然后继续", "所以改一下安排", "不很多", "不很棒")):
+        return True
+    if "だは" in ja:
+        return True
+    return False
+
+
 def cover_pack(word, pack):
     """Add examples for displayed forms that do not have one. Existing ones stay."""
     if not pack:
         return pack
     items = pack.get("items") or []
+    for item in items:
+        if _stale(item):
+            item.pop("sample", None)
     texts = _candidate_texts(word, pack)
     scene = find_scene(word, pack, texts)
     first = [item for item in items if item.get("kind") not in {"write", "read"}]
@@ -1095,8 +1388,35 @@ def cover_pack(word, pack):
     return pack
 
 
+def _past_contrast(zh, sense, pos):
+    """A past form keeps its sentence. The Chinese has to show the past."""
+    bare = _bare(zh)
+    if "要" in bare:
+        text = bare.replace("要", "", 1)
+        if text != bare:
+            if not text.endswith("了") and not (_stative(sense, pos) or pos in {"i-adj", "na-adj"}):
+                text += "了"
+            return text + "。"
+    if bare.startswith(("当时", "昨天", "已经")):
+        return zh if zh.endswith("。") else bare + "。"
+    return "当时" + bare + "。"
+
+
+def _neg_contrast(zh, sense):
+    bare = _bare(zh)
+    if bare.startswith(("并不是", "不是", "没有", "并不")):
+        return zh if zh.endswith("。") else bare + "。"
+    if sense and sense in bare and not sense.startswith(("不", "没")):
+        return bare.replace(sense, "不" + sense, 1) + "。"
+    return "并不是" + bare + "。"
+
+
 def _drop_same_line(word, pack):
-    """Negation, past, and te must not repeat the polite line's Chinese."""
+    """Dictionary and polite Chinese may match. Past and negative must not.
+
+    The row stays. Only the Chinese is adjusted when a past or negative line
+    was still saying the same thing as the polite line.
+    """
     aff = ""
     for item in pack.get("items") or []:
         sample = item.get("sample")
@@ -1105,11 +1425,16 @@ def _drop_same_line(word, pack):
             break
     if not aff:
         return
+    sense = sense_of(word.get("gloss") or "")
+    pos = word.get("pos") or ""
     for item in pack.get("items") or []:
         sample = item.get("sample")
-        if item.get("kind") in {"nai", "ta", "te", "past"} and sample and _bare(sample.get("zh") or "") == _bare(aff):
-            item.pop("sample", None)
-            _skip(word, item, "same-as-polite")
+        if not sample or _bare(sample.get("zh") or "") != _bare(aff):
+            continue
+        if item.get("kind") in {"ta", "past"}:
+            sample["zh"] = _past_contrast(sample.get("zh") or "", sense, pos)
+        elif item.get("kind") == "nai":
+            sample["zh"] = _neg_contrast(sample.get("zh") or "", sense)
 
 
 def summarize(packs):

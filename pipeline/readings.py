@@ -490,6 +490,9 @@ def annotate_surface(surface: str, written: str, pos: str = "") -> list[dict]:
         return [{"t": ""}]
     if _is_punct(surface) and not has_kanji(surface):
         return [{"t": surface}]
+    # MeCab often has no reading for a kana token. The letters are the reading.
+    if not written and not has_kanji(surface) and has_kana(surface) and surface != "ー":
+        return _attach_roma(_bridge_sokuon_segments([{"t": surface}]))
     spoken = spoken_hira(surface, written, pos) if written else ""
     if spoken and written and spoken != written:
         segment = {"t": surface}
@@ -606,6 +609,17 @@ def annotate_tokens(tokens: list[Token]):
     romaji_parts = []
     gaps = []
     for token in tokens:
+        # A choonpu is its own token when the long vowel was written with ー.
+        # The vowel is the one on the previous mora: め + ー → me + e.
+        if token.surface == "ー":
+            vowel = _last_vowel(romaji_parts[-1]) if romaji_parts else None
+            if vowel:
+                segments.append({"t": "ー", "roma": vowel})
+                romaji_parts.append(vowel)
+            else:
+                segments.append({"t": "ー"})
+                gaps.append("roma:ー")
+            continue
         reading = _reading_of(token)
         if has_kanji(token.surface) and not reading:
             gaps.append(token.surface)
@@ -622,6 +636,7 @@ def annotate_tokens(tokens: list[Token]):
             romaji_parts.append(token_roma)
         elif reading or (has_kana(token.surface) and not has_kanji(token.surface)):
             gaps.append("roma:" + token.surface)
+    segments = _attach_roma(_bridge_sokuon_segments(segments))
     return segments, _join_romaji(romaji_parts), gaps
 
 
@@ -658,8 +673,53 @@ def _join_romaji(parts: list[str]) -> str:
     return "".join(out).strip()
 
 
+_SMALL_KANA = set("ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ")
+_FORM_LEXICON = None
+
+
+def form_lexicon() -> dict[str, str]:
+    """Headwords and alternate kanji, so 中々 / 適確 keep one reading in an example."""
+    global _FORM_LEXICON
+    if _FORM_LEXICON is None:
+        data = json.loads(VOCAB_PATH.read_text(encoding="utf-8"))
+        lex = {}
+        for word in data.get("words") or []:
+            kana = word.get("kana") or ""
+            surface = word.get("word") or ""
+            if surface and kana:
+                lex.setdefault(surface, kana)
+            for alt in word.get("kanjiAlt") or []:
+                if alt and kana:
+                    lex.setdefault(alt, kana)
+        _FORM_LEXICON = lex
+    return _FORM_LEXICON
+
+
+def _merge_small_kana(tokens: list[Token]) -> list[Token]:
+    """MeCab splits ちぇいん into ち + ぇいん. Join a small kana back onto the previous kana."""
+    merged = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        nxt = tokens[index + 1] if index + 1 < len(tokens) else None
+        if (
+            nxt
+            and token.surface
+            and nxt.surface
+            and nxt.surface[0] in _SMALL_KANA
+            and not has_kanji(token.surface)
+            and not has_kanji(nxt.surface)
+        ):
+            merged.append(Token(token.surface + nxt.surface))
+            index += 2
+            continue
+        merged.append(token)
+        index += 1
+    return merged
+
+
 def annotate_japanese(text: str, lexicon: dict[str, str] | None = None):
-    tokens = apply_overrides(parse(text))
+    tokens = _merge_small_kana(apply_overrides(parse(text)))
     spanned = place_tokens(text, tokens)
     if spanned is None:
         return [{"t": text}], "", [text]

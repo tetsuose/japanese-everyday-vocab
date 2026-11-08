@@ -7,7 +7,7 @@ does not merge, rank, or rewrite the word list.
 """
 
 from form_examples import CHECKED
-from readings import annotate_japanese, annotate_surface, _attach_roma, _bridge_sokuon_segments
+from readings import annotate_japanese, annotate_surface, _attach_roma, _bridge_sokuon_segments, form_lexicon
 
 VERB_CLASS = {
     "v1", "v5u", "v5u-s", "v5k", "v5k-s", "v5g", "v5s", "v5t", "v5n",
@@ -156,6 +156,12 @@ SENSE_FORMS = {
             "note": "会う是五段，会って读あって。合って也读あって，但是合适。ある的あって没有「会」。",
         },
     },
+    "j1256520": {
+        "nai": {
+            "usage": "这个「ない」是固定说法，表示有可能发生，不是「不难」。",
+            "note": "兼ねない和「难以」的否定不是一回事。言い兼ねない是「有可能说」。",
+        },
+    },
     "j1284430": {
         "dict": {"usage": "五段。合适、一致。不是见面"},
         "masu": {"usage": "开口说合います。尺寸或意见对得上，不是见面。"},
@@ -167,11 +173,21 @@ SENSE_FORMS = {
 }
 
 
+def _reread(text):
+    """Annotate a leftover piece MeCab had glued to the form."""
+    if not text:
+        return []
+    segments, _roma, gaps = annotate_japanese(text, form_lexicon())
+    if gaps or "".join(segment.get("t", "") for segment in segments) != text:
+        return [{"t": text}]
+    return segments
+
+
 def _sentence_sample(item, sentence, zh):
     """Read the whole sentence, then keep this form's own ruby in one piece."""
     if item is None:
         return None
-    segments, _roma, gaps = annotate_japanese(sentence)
+    segments, _roma, gaps = annotate_japanese(sentence, form_lexicon())
     if gaps or "".join(segment.get("t", "") for segment in segments) != sentence:
         return item
     surface = item["surface"]
@@ -211,13 +227,16 @@ def _sentence_sample(item, sentence, zh):
             if cursor == start and seg_end == end:
                 merged.extend(item["ruby"])
             else:
-                # The form shares a MeCab token with a neighboring kana, often っ.
+                # The form can share a token with the kana before it, or run into the next token.
                 if start > cursor:
-                    merged.append({"t": text[: start - cursor]})
+                    merged.extend(_reread(text[: start - cursor]))
                 merged.extend(item["ruby"])
                 if seg_end > end:
-                    merged.append({"t": text[end - cursor:]})
+                    merged.extend(_reread(text[end - cursor:]))
             replaced = True
+        elif cursor < end < seg_end:
+            # えあ + の became あの. Keep the kana that sits past the form.
+            merged.extend(_reread(text[end - cursor:]))
         cursor = seg_end
     if not replaced:
         return item
