@@ -516,11 +516,11 @@
     },
   ];
 
-  const intro = "每一格上面是罗马字，中间是平假名，下面是片假名。点格子就慢读这一格的假名，语速 0.6。读的是假名，不是人工录音。单个假名有的浏览器会读得很短、发不清，这是语音引擎的限制。";
+  const intro = "每一格从左到右写在同一行：罗马字、平假名、片假名。旁边的小喇叭慢读这一格的假名，语速 0.6。读的是假名，不是人工录音。单个假名有的浏览器会读得很短、发不清，这是语音引擎的限制。窄屏幕一行排不下时，整行往下排，三个字仍横着写，不改成上下三层。";
   const notes = [
     "や行只有や、ゆ、よ，わ行只有わ和を，ん单独一格。不要把空格读成任何一个音。",
     "小写的っ停一拍。学校读がっこう，罗马字 gakkou，后面的辅音写两遍。词尾的っ写成撇号，あっ是 a'。长音不并成一个字母：おう是 ou，おお是 oo，えい是 ei。片假名的ー重复前面的元音，コーヒー中间的平假名是こーひー，罗马字是 koohii。",
-    "句子里单独的助词は，中间写わ，罗马字 wa。助词へ中间写え，罗马字 e。助词を一般是 o。格子上的罗马字不跟着助词改：助词は上面是 wa，同一格上面写的是 ha；助词へ上面是 e，同一格写 he。不要把这两行当成同一个读法。罗马字不是英语读音，这里也不用汉字注音。",
+    "句子里单独的助词は，读音标在词的上方，中间写わ，罗马字 wa。助词へ中间写え，罗马字 e。助词を一般是 o。五十音格子不跟着助词改，三个字仍从左到右：ha 那一格不是 wa，he 那一格不是 e。不要把助词读法和格子读法当成同一个。罗马字不是英语读音，这里也不用汉字注音。",
   ];
 
   function escapeHtml(text) {
@@ -537,9 +537,9 @@
         if (!item) {
           return `<div class="kana-cell is-blank" role="gridcell" aria-label="${escapeHtml(line.label)}行这个位置没有音"><span>空</span></div>`;
         }
-        return `<button type="button" class="kana-cell" role="gridcell" data-speak="${escapeHtml(item.speak)}" aria-label="慢读${escapeHtml(item.hira)}，罗马字 ${escapeHtml(item.roma)}"><span class="yomi"><span class="roma">${escapeHtml(item.roma)}</span><span class="kana">${escapeHtml(item.hira)}</span><span class="base">${escapeHtml(item.kata)}</span></span>${SPEAKER}</button>`;
+        return `<button type="button" class="kana-cell" role="gridcell" data-speak="${escapeHtml(item.speak)}" aria-label="慢读${escapeHtml(item.hira)}，罗马字 ${escapeHtml(item.roma)}"><span class="kana-line"><span class="kana-roma">${escapeHtml(item.roma)}</span><span class="kana-hira">${escapeHtml(item.hira)}</span><span class="kana-kata">${escapeHtml(item.kata)}</span></span>${SPEAKER}</button>`;
       }).join("");
-      return `<span class="kana-label">${escapeHtml(line.label)}</span>${cells}`;
+      return `<div class="kana-row"><span class="kana-label">${escapeHtml(line.label)}</span><div class="kana-cells">${cells}</div></div>`;
     }).join("");
     const cols = section.cols === 3 ? " cols-3" : "";
     return `<div class="kana-chart${cols}" role="grid" aria-label="${escapeHtml(section.title)}">${body}</div>`;

@@ -665,9 +665,10 @@ input[type="search"], select {
 }
 .cmp-alt .yomi .base { font-size: 16px; }
 
-.kana-page { display: flex; flex-direction: column; gap: 16px; max-width: 100%; }
+.kana-page { display: flex; flex-direction: column; gap: 16px; max-width: 100%; min-width: 0; }
 .kana-page h2 { margin: 0 0 6px; font-size: 28px; }
 .kana-section {
+  min-width: 0;
   max-width: 100%;
   background: var(--paper-2);
   border: 1px solid var(--line);
@@ -676,46 +677,68 @@ input[type="search"], select {
 }
 .kana-section h3 { margin: 0 0 6px; font-size: 20px; }
 .kana-note { margin: 0 0 8px; color: var(--ink); font-size: 15px; line-height: 1.55; }
-.kana-chart {
+.kana-chart { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+.kana-row {
   display: grid;
-  grid-template-columns: 2.1em repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  width: 100%;
-  max-width: 100%;
+  grid-template-columns: 2.4em repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  align-items: stretch;
+  min-width: 0;
 }
-.kana-chart.cols-3 { grid-template-columns: 2.1em repeat(3, minmax(0, 1fr)); }
+.kana-chart.cols-3 .kana-row { grid-template-columns: 2.4em repeat(3, minmax(0, 1fr)); }
+.kana-cells { display: contents; }
 .kana-label {
   align-self: center;
   justify-self: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 650;
   line-height: 1;
 }
 .kana-cell {
-  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: white;
-  padding: 3px 1px 2px;
-  text-align: center;
+  padding: 10px 10px 8px;
   cursor: pointer;
+  white-space: nowrap;
 }
+.kana-line {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.35em;
+  white-space: nowrap;
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", sans-serif;
+}
+.kana-roma, .kana-hira, .kana-kata {
+  white-space: nowrap;
+  line-height: 1;
+}
+.kana-roma { font-size: 20px; font-weight: 650; color: #7a4e3a; }
+.kana-hira { font-size: 32px; font-weight: 650; color: var(--ink); }
+.kana-kata { font-size: 28px; font-weight: 550; color: var(--muted); }
 .kana-cell.is-blank {
   background: repeating-linear-gradient(135deg, #f7f1e8, #f7f1e8 4px, #efe4d6 4px, #efe4d6 8px);
   color: var(--muted);
   cursor: default;
-  min-height: 58px;
-  display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 12px;
+  min-height: 52px;
+  font-size: 15px;
 }
-.kana-cell .yomi { margin: 0; max-width: 100%; }
-.kana-cell .yomi .roma { font-size: 11px; height: 1.15em; max-width: 100%; }
-.kana-cell .yomi .kana { font-size: 18px; height: 1.15em; color: var(--ink); }
-.kana-cell .yomi .base { font-size: 13px; color: var(--muted); max-width: 100%; }
-.kana-cell .kana-speaker { width: 14px; height: 14px; display: block; margin: 1px auto 0; color: var(--accent); }
+.kana-cell .kana-speaker {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-self: center;
+  color: var(--accent);
+}
 .kana-note .yomi .base, .about .yomi .base, .form-lead .yomi .base, .form-usage .yomi .base, .form-note .yomi .base,
 .cmp-lead .yomi .base, .cmp-note-row .yomi .base, .compare-head .yomi .base { font-size: 16px; }
 .kana-note .yomi .roma, .about .yomi .roma, .form-lead .yomi .roma, .form-usage .yomi .roma, .form-note .yomi .roma,
@@ -755,8 +778,17 @@ input[type="search"], select {
   .card { padding: 20px 16px; }
   body { padding: 18px 14px 48px; }
   .kana-section { padding: 10px 8px; }
-  .kana-cell .yomi .roma { font-size: 10px; }
-  .kana-cell .yomi .kana { font-size: 16px; }
-  .kana-cell .yomi .base { font-size: 12px; }
-  .kana-cell.is-blank { min-height: 52px; }
+  .kana-row { display: block; }
+  .kana-label {
+    display: block;
+    margin: 8px 0 4px;
+    text-align: left;
+    font-size: 16px;
+  }
+  .kana-cells {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.6rem, 1fr));
+    gap: 6px;
+  }
+  .kana-chart.cols-3 .kana-cells { grid-template-columns: repeat(auto-fill, minmax(13.6rem, 1fr)); }
 }

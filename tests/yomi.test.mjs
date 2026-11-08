@@ -68,11 +68,16 @@ test("gojuon covers the modern grid and leaves real blanks empty", () => {
     assert.equal(item.roma, Kana.romaji(item.hira));
   }
   const html = Kana.gridHtml(basic);
-  assert.match(html, />ha<\/span><span class="kana">は<\/span><span class="base">ハ/);
+  assert.match(html, /kana-line"><span class="kana-roma">ha<\/span><span class="kana-hira">は<\/span><span class="kana-kata">ハ/);
+  assert.doesNotMatch(html, /class="yomi"/);
   assert.match(html, /data-speak="は"/);
   assert.equal((html.match(/is-blank/g) || []).length, 9);
   assert.match(Kana.intro, /0\.6/);
   assert.match(Kana.intro, /不是人工录音/);
+  assert.match(Kana.intro, /从左到右/);
+  assert.doesNotMatch(Kana.intro, /上面是罗马字/);
+  assert.match(Kana.notes.join("\n"), /ha 那一格不是 wa/);
+  assert.doesNotMatch(Kana.notes.join("\n"), /上面/);
   assert.match(Kana.notes.join("\n"), /がっこう/);
   assert.match(Kana.notes.join("\n"), /こーひー/);
   assert.match(Kana.notes.join("\n"), /wa/);
@@ -169,8 +174,12 @@ test("the page renders those paths and does not reveal a listening prompt", () =
   assert.match(app, /yomi bare/);
   assert.match(app, /state\.view === "kana"/);
   assert.match(html, /data-view="kana">五十音/);
-  assert.match(html, /gojuon\.js\?v=20261108-yomi1/);
+  assert.match(html, /gojuon\.js\?v=20261108-kana2/);
   assert.match(css, /\.kana-chart/);
+  assert.match(css, /\.kana-line \{\s*display: inline-flex;\s*flex-direction: row;/);
+  assert.match(css, /\.kana-hira \{ font-size: 32px;/);
+  assert.match(css, /\.yomi \{\s*display: inline-flex;\s*flex-direction: column;/);
+  assert.doesNotMatch(css, /\.kana-cell \.yomi \.roma \{ font-size: 10px;/);
   assert.match(css, /\.kana-cell\.is-blank/);
   assert.match(fs.readFileSync(new URL("../web/speech.js", import.meta.url), "utf8"), /const SLOW_RATE = 0\.6/);
 });
