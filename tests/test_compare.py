@@ -103,6 +103,52 @@ class CompareTable(unittest.TestCase):
         self.assertIn("はつかかん", contrast["example2"]["speak"])
         self.assertIn("二十天也读はつか", contrast["example2"]["zh"])
 
+    def test_question_place_and_direction_groups(self):
+        doc = document()
+        by_id = {section["id"]: section for section in doc["sections"]}
+        wh = by_id["wh"]
+        place = by_id["place"]
+        direction = by_id["direction"]
+        self.assertEqual([item["surface"] for item in wh["items"]], ["いつ", "どこ", "だれ", "どう", "どうやって"])
+        self.assertEqual([item["en"] for item in wh["items"]], ["When", "Where", "Who", "How (state)", "How (method)"])
+        self.assertEqual(wh["items"][2]["write"], "誰")
+        self.assertEqual(wh["items"][2]["writeRuby"][0]["r"], "だれ")
+        self.assertIn("どうやって行きますか", wh["items"][4]["example"]["ja"])
+        self.assertIn("どうですか", wh["items"][3]["example"]["ja"])
+        self.assertNotIn("どうやって", wh["items"][3]["example"]["ja"])
+        self.assertEqual(
+            [(item["surface"], item["reading"]) for item in place["items"]],
+            [("前", "まえ"), ("後ろ", "うしろ"), ("上", "うえ"), ("下", "した"), ("左", "ひだり"), ("右", "みぎ")],
+        )
+        self.assertEqual(place["items"][5]["example"]["ja"], "郵便局は駅の右にあります。")
+        self.assertEqual(place["items"][5]["role"], "位置")
+        self.assertEqual(
+            [item["zh"] for item in direction["items"]],
+            ["向前走", "向后退", "向上走", "向下走", "向左拐", "向右拐"],
+        )
+        self.assertEqual(direction["items"][5]["example"]["ja"], "次の角を右に曲がってください。")
+        self.assertTrue(all(item["role"] == "礼貌请求" for item in direction["items"]))
+        self.assertTrue(all("ください" in item["example"]["ja"] for item in direction["items"]))
+        blob = json.dumps({"wh": wh, "place": place, "direction": direction}, ensure_ascii=False)
+        self.assertNotIn("前へ", blob)
+        self.assertNotIn("右向け", blob)
+        for section in (wh, place, direction):
+            self.assertEqual(section["layout"], "stack")
+            for item in section["items"]:
+                example = item["example"]
+                self.assertEqual("".join(segment["t"] for segment in example["ruby"]), example["ja"])
+                self.assertNotRegex(example["speak"], r"[一-龯]")
+                spoken = item["reading"]
+                for suffix in ("すすむ", "さがる", "あがる", "おりる", "まがる"):
+                    if spoken.endswith(suffix):
+                        spoken = spoken[: -len(suffix)]
+                        break
+                self.assertIn(spoken, example["speak"])
+        self.assertIn("まえ", place["lead"])
+        self.assertIn("みぎにあります", direction["lead"])
+        self.assertIn("みぎにまがってください", direction["lead"])
+        self.assertNotIn("着く", direction["lead"])
+
     def test_rejected_combinations_are_absent(self):
         banned = {"よんがつ", "なながつ", "きゅうがつ", "しにん", "よんにん", "とおつ", "いちつ", "きゅうつ"}
         for _sid, item in cells(document()):
@@ -144,7 +190,12 @@ class CompareTable(unittest.TestCase):
         self.assertIn('data-view="compare"', html)
         self.assertIn("对照", html)
         self.assertIn("function renderCompare", app)
-        self.assertIn("data/compare.json?v=20261108-sense5", app)
+        self.assertIn("data/compare.json?v=20261108-wh1", app)
+        self.assertEqual(app.count('cardNav(pos, rows, "top")'), 1)
+        self.assertEqual(app.count('cardNav(pos, rows, "bottom")'), 1)
+        self.assertEqual(app.count("${more}"), 2)
+        self.assertIn("data-more", app)
+        self.assertNotIn('id="more"', app)
         self.assertIn("seikatsu-jp-progress-v1", app)
         self.assertIn("const SLOW_RATE = 0.6", speech)
         self.assertIn("speak(button.dataset.speak, SeikatsuSpeech.SLOW_RATE)", app)

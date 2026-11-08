@@ -338,6 +338,16 @@ function headHtml(word) {
   return `<h2 class="headword">${body}${speaker}</h2>`;
 }
 
+function cardNav(pos, rows, where) {
+  const atStart = pos <= 0;
+  const atEnd = pos < 0 || pos >= rows.length - 1;
+  return `<div class="card-nav${where === "top" ? " is-top" : ""}" data-card-nav="${where}">
+        <button type="button" class="btn" data-move="-1" ${atStart ? "disabled" : ""}>上一个</button>
+        <span>${pos >= 0 ? pos + 1 : "—"} / ${rows.length}</span>
+        <button type="button" class="btn" data-move="1" ${atEnd ? "disabled" : ""}>下一个</button>
+      </div>`;
+}
+
 function cardHtml(word, rows) {
   const progress = loadProgress();
   const status = progress[word.id] || "";
@@ -347,6 +357,7 @@ function cardHtml(word, rows) {
   const visible = readingVisible("card");
   return `
     <article class="card">
+      ${cardNav(pos, rows, "top")}
       <div class="meta-row">
         <span class="tag">频率 #${word.rank}</span>
         <span class="tag ${word.rank <= state.data.meta.coreSize ? "core" : ""}">${esc(membership(word))}</span>
@@ -376,11 +387,7 @@ function cardHtml(word, rows) {
         <button type="button" data-set="known" class="${status === "known" ? "is-on" : ""}">认识了</button>
         <button type="button" data-set="learning" class="${status === "learning" ? "is-on" : ""}">加入生词本</button>
       </div>
-      <div class="card-nav">
-        <button type="button" class="btn" data-move="-1" ${pos <= 0 ? "disabled" : ""}>上一个</button>
-        <span>${pos >= 0 ? pos + 1 : "—"} / ${rows.length}</span>
-        <button type="button" class="btn" data-move="1" ${pos < 0 || pos >= rows.length - 1 ? "disabled" : ""}>下一个</button>
-      </div>
+      ${cardNav(pos, rows, "bottom")}
     </article>`;
 }
 
@@ -486,7 +493,11 @@ function renderList() {
     app.innerHTML = `<div class="panel empty"><h2>没有符合的词</h2><p>换一个筛选，或者把英语借词改成显示。</p></div>`;
     return;
   }
+  const more = shown.length < rows.length
+    ? `<p class="list-more"><button type="button" class="btn" data-more>再显示 80 个（还有 ${rows.length - shown.length}）</button></p>`
+    : "";
   app.innerHTML = `
+    ${more}
     <div class="list">
       ${shown.map((word) => `
         <div class="row">
@@ -501,14 +512,16 @@ function renderList() {
           </button>
         </div>`).join("")}
     </div>
-    ${shown.length < rows.length ? `<p><button type="button" class="btn" id="more">再显示 80 个（还有 ${rows.length - shown.length}）</button></p>` : ""}`;
+    ${more}`;
   bindSpeakers();
   app.querySelectorAll("[data-open]").forEach((button) => {
     button.addEventListener("click", () => jumpTo(button.dataset.open));
   });
-  $("more")?.addEventListener("click", () => {
-    state.listLimit = (state.listLimit || 80) + 80;
-    render();
+  app.querySelectorAll("[data-more]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.listLimit = (state.listLimit || 80) + 80;
+      render();
+    });
   });
 }
 
@@ -815,8 +828,13 @@ function cmpWord(item) {
   const alt = item.alt
     ? `<p class="cmp-alt"><span>${mixedHtml(item.altNote || "也说", true)}</span><span class="cmp-word">${yomiHtml(item.altRuby, true)}${cmpSpeaker(item.altSpeak, `慢读另一读法：${item.alt}`)}</span></p>`
     : "";
+  const write = item.writeRuby
+    ? `<p class="cmp-alt"><span>${mixedHtml(item.writeNote || "也写", true)}</span><span class="cmp-word">${yomiHtml(item.writeRuby, true)}</span></p>`
+    : "";
+  const en = item.en ? `<span class="cmp-en">${esc(item.en)}</span>` : "";
+  const role = item.role ? `<span class="cmp-role">${esc(item.role)}</span>` : "";
   const zh = item.zh ? `<span class="zh">${mixedHtml(item.zh, true)}</span>` : "";
-  return `<div class="cmp-cell${item.special ? " is-special" : ""}"><div class="cmp-word">${yomiHtml(item.ruby, true)}${cmpSpeaker(item.speak, label)}</div>${zh}${alt}</div>`;
+  return `<div class="cmp-cell${item.special ? " is-special" : ""}">${en}${role}<div class="cmp-word">${yomiHtml(item.ruby, true)}${cmpSpeaker(item.speak, label)}</div>${zh}${alt}${write}${cmpExample(item.example)}</div>`;
 }
 
 function cmpExample(example) {
@@ -839,6 +857,10 @@ function cmpCards(section) {
   return `<div class="cmp-cards">${section.items.map((item) => `<div class="cmp-card${item.special ? " is-special" : ""}">${cmpWord(item)}</div>`).join("")}</div>`;
 }
 
+function cmpStack(section) {
+  return `<div class="cmp-stack">${section.items.map((item) => `<article class="cmp-stack-item${item.special ? " is-special" : ""}">${cmpWord(item)}</article>`).join("")}</div>`;
+}
+
 function renderCompare() {
   $("counts").textContent = "";
   if (!state.compare) {
@@ -847,7 +869,7 @@ function renderCompare() {
   }
   const data = state.compare;
   const sections = data.sections.map((section) => {
-    const body = section.layout === "cards" ? cmpCards(section) : cmpTable(section);
+    const body = section.layout === "cards" ? cmpCards(section) : section.layout === "stack" ? cmpStack(section) : cmpTable(section);
     return `<section class="cmp-section" id="cmp-${esc(section.id)}">
       <h3>${esc(section.title)}</h3>
       <p class="cmp-lead">${mixedHtml(section.lead || "", true)}</p>
@@ -911,7 +933,7 @@ function renderAbout() {
       ${para("「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。检验里的听音题在作答前不显示日语，这是题目要求，不是读音没标上。")}
       ${para("单词和例句后面各有一个小喇叭，只按慢速 0.6 朗读。听音题的喇叭不显示日语。第一次听完再作答仍算独立作答；再听一次才算辅助。")}
       <h2>对照表</h2>
-      ${para("导航上的「对照」把数字、星期、月份、几号、人数、东西和岁数摆在一起看。四月读しがつ，四人读よにん，一个东西是ひとつ，一个小件是いっこ，二十岁读はたち。二十号和二十天都读はつか，二十日間读はつかかん；一天才和一号不同，读いちにち。这张表单独存放，不改八千词的编号、排名、认识了和检验。")}
+      ${para("导航上的「对照」把数字、星期、月份、几号、人数、东西和岁数摆在一起看。四月读しがつ，四人读よにん，一个东西是ひとつ，一个小件是いっこ，二十岁读はたち。二十号和二十天都读はつか，二十日間读はつかかん；一天才和一号不同，读いちにち。同一页还有问时间、地点、人、怎么样，东西在哪，以及往哪个方向移动。问状态用どう，问方法用どうやって。みぎにあります是位置，みぎにまがってください是礼貌请求。这张表单独存放，不改八千词的编号、排名、认识了和检验。")}
       <h2>常见形式</h2>
       ${para("学习卡上开口先给礼貌形：动词是ます，い形容词、な形容词和判断句是です，名词加する时说します。原形留在同一张卡上对照，频率、词条和排序不变。类型来自词典标注。同音的另一个词仍是另一张卡。喇叭只按慢速 0.6。点「认识了」或「加入生词本」才会到下一个词。")}
       ${para("每种已经展示的形式，尽量各配一句自己的例句。能沿用这张卡原来的生活场景，就改成这个形式；语法或意思套不上，就按这个词的意思另写一句。否定不是把肯定句换个标签。过去也不一律加「了」：动作做完可以说「了」，状态和形容词的过去说「昨天」或「当时」。「今天没有时间」是现在没有；「今天不是没有时间」是把「没有」再否定一次；「昨天没有时间」才是过去。书写是同一个词的另一种写法，读音和意思不变。也读是读音不同、意思不变。")}
@@ -1052,7 +1074,7 @@ async function main() {
     const [response, formsResponse, compareResponse] = await Promise.all([
       fetch("data/vocab.json"),
       fetch("data/forms.json?v=20261108-sense7"),
-      fetch("data/compare.json?v=20261108-sense5"),
+      fetch("data/compare.json?v=20261108-wh1"),
     ]);
     if (!response.ok) throw new Error("找不到 data/vocab.json");
     const data = await response.json();

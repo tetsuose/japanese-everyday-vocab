@@ -441,7 +441,7 @@ class FormParadigms(unittest.TestCase):
         self.assertIn("382", app)
         self.assertIn("744", app)
         self.assertIn("data/forms.json?v=20261108-sense7", app)
-        self.assertIn("data/compare.json?v=20261108-sense5", app)
+        self.assertIn("data/compare.json?v=20261108-wh1", app)
         self.assertNotIn("562 个", app)
         self.assertNotIn("482 个", app)
         account = FORMS["j1198430"]

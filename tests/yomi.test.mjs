@@ -152,7 +152,9 @@ test("stored notes, form copy, and comparison notes no longer leave kana bare", 
   for (const section of compare.sections) {
     texts.push(section.lead, section.example && section.example.zh, section.example2 && section.example2.zh);
     for (const row of section.rows || []) texts.push(row.note);
-    for (const item of section.items || []) texts.push(item.zh, item.altNote);
+    for (const item of section.items || []) {
+      texts.push(item.zh, item.altNote, item.writeNote, item.example && item.example.zh);
+    }
   }
   for (const text of texts) {
     if (!text || !hasKana(text)) continue;

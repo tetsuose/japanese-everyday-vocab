@@ -441,6 +441,9 @@ input[type="search"], select {
 .status-row button[data-set="later"].is-on { background: var(--later); color: white; border-color: var(--later); }
 
 .card-nav { justify-content: space-between; margin-top: 16px; }
+.card-nav.is-top { margin-top: 0; margin-bottom: 14px; }
+.list-more { margin: 0 0 12px; }
+.list .list-more, .list + .list-more { margin-top: 12px; }
 
 .list {
   display: flex;
@@ -646,6 +649,19 @@ input[type="search"], select {
 .cmp-cell { border-radius: 10px; padding: 4px 4px 2px; }
 .cmp-empty { color: var(--muted); }
 .cmp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.cmp-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 100%; }
+.cmp-stack-item {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 10px 6px;
+  background: white;
+}
+.cmp-en { display: block; font-size: 13px; font-weight: 750; letter-spacing: 0.03em; color: var(--accent); }
+.cmp-role { display: inline-block; margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+.cmp-stack-item .cmp-word, .cmp-stack-item .cmp-example { flex-wrap: wrap; max-width: 100%; }
+.cmp-stack-item .cmp-example { margin-top: 8px; }
 .cmp-card {
   min-width: 0;
   border: 1px solid var(--line);
