@@ -12,6 +12,8 @@ import re
 from pathlib import Path
 
 from forms import _can_cut, _finish_sample, _is_kanji, _split_punct
+from scene_negation import SCENE_NEG
+from situation_frames import adjective_tail, framed_clause, full_te, verb_tail
 
 ROOT = Path(__file__).resolve().parents[1]
 VOCAB_PATH = ROOT / "web" / "data" / "vocab.json"
@@ -24,11 +26,17 @@ TIME_WORDS = (
     "今日", "昨日", "明日", "来年", "去年", "今年", "毎日", "毎週",
     "今朝", "今夜", "今月", "来月", "先週", "来週", "今度", "最近", "いつも",
 )
-SOFT_REST = {"", "ね", "よ", "か", "かな", "よな"}
+SOFT_REST = {"", "ね", "よ", "か", "かな", "よな", "だ"}
 SHORT_DANGER = {"ない", "て", "た", "だ", "な", "る", "い"}
 BANNED_ZH = (
     "明天这么说", "不太这样", "已经这样了", "这样之后", "这样，然后",
     "修饰后面的人", "每天这么做", "昨天是这样",
+)
+# Negations that are not Chinese: 不 pasted onto a gloss the sentence does not use that way.
+BAD_ZH = (
+    "很很", "不非常", "不难以", "难以了", "可是电", "和突然", "不到底", "要不变",
+    "不找到", "电不", "好很", "不做不到", "不很多", "不很棒", "不点亮", "不消失",
+    "不冲掉", "不照亮", "不承蒙", "不拿得动", "不来去", "不熟练处理", "不是无聊",
 )
 UNPLEASANT = ("冷", "热", "痛", "吵", "脏", "难", "累", "忙", "贵", "危险", "远", "慢", "苦", "臭", "暗", "窄", "重", "硬", "咸", "辣", "酸", "饿", "烦", "怕", "差", "坏", "严", "无聊", "违法", "讨厌", "可疑", "难看", "难受", "难过", "困难", "麻烦", "糟糕", "可怕", "奇怪", "严格", "突然", "猛烈", "无能", "奇异", "恶劣", "凶恶", "可怜", "自暴自弃", "下流", "愚蠢")
 PLEASANT = ("好", "安静", "方便", "开心", "漂亮", "干净", "近", "快", "亮", "甜", "暖和", "凉快", "简单", "安全", "舒服", "美", "香", "软", "轻", "新", "强")
@@ -66,6 +74,17 @@ HAND = {
     ("j2016410", "past"): ("昨日は夢みたいだった。", "昨天像做梦一样。"),
     ("j2016410", "te"): ("夢みたいで、信じられません。", "像做梦一样，不敢相信。"),
     ("j1009470", "read"): ("雨ならば、中止です。", "要是下雨，就取消。"),
+    # 不正なアクセス was being read with the wrong gloss of アクセス.
+    ("j1493370", "polite"): ("そのやり方は不正です。", "那种做法不正当。"),
+    ("j1493370", "nai"): ("そのやり方は不正じゃない。", "那种做法并非不正当。"),
+    ("j1493370", "past"): ("そのやり方は不正だった。", "当时那种做法不正当。"),
+    ("j1493370", "te"): ("そのやり方は不正で、認められません。", "那种做法不正当，所以不被认可。"),
+    # The gloss already says 旷课, so the sentence must not add 课 again.
+    ("j1414150", "dict"): ("大丈夫。", "没关系。"),
+    ("j1224880", "dict"): ("この席で宜しい。", "坐这个位子可以。"),
+    ("j1057580", "masu"): ("授業をさぼります。", "旷课。"),
+    ("j1057580", "nai"): ("授業をさぼらない。", "不旷课。"),
+    ("j1057580", "ta"): ("授業をさぼった。", "旷了课。"),
     ("j2013800", "read"): ("全部飲んじゃう。", "全部喝掉。"),
     # 兼ねない is the set pattern "might", not the negation of "hard to".
     ("j1256520", "nai"): ("このままだと、事故になり兼ねない。", "这样下去，可能会出事。"),
@@ -472,6 +491,9 @@ def find_scene(word, pack, texts=None):
             continue
         matched["zh"] = chinese
         matched["sentence"] = sentence
+        # つまらない／危ない end in ない, but that is the word, not a negated sentence.
+        if word.get("pos") == "i-adj" and matched["shape"] in {head, word.get("kana") or ""}:
+            matched["class"] = "aff"
         rest = matched["rest"]
         if rest in SOFT_REST or rest == "":
             matched["mode"] = "predicate"
@@ -711,10 +733,19 @@ def _as_statement(zh):
 
 
 def _shift_prefix(prefix):
-    if any(token in prefix for token in ("明日", "あした", "あす", "来月", "来年", "来週", "来周")):
-        return None
+    """Move a future or present scene into the past instead of dropping it."""
     changed = False
-    for src, dst in (("今日", "昨日"), ("きょう", "きのう")):
+    for src, dst in (
+        ("明日", "昨日"),
+        ("あした", "きのう"),
+        ("あす", "きのう"),
+        ("来月", "先月"),
+        ("来年", "去年"),
+        ("来週", "先週"),
+        ("来周", "先週"),
+        ("今日", "昨日"),
+        ("きょう", "きのう"),
+    ):
         if src in prefix:
             prefix = prefix.replace(src, dst)
             changed = True
@@ -762,13 +793,16 @@ def _involuntary(sense):
     ))
 
 
-def _te_tail(sense, pos, prefix=""):
-    """A second clause that can follow this word.
+def _te_tail(sense, pos, prefix="", word=""):
+    """A second clause that follows this word, or None when no tail fits.
 
-    てみる is only for an action a person can try. States, feelings that
-    just happen, and unpleasant adjectives do not become 「试试看」 or 「所以挺好」.
+    てみる stays available for an action a person can try. A property or a
+    natural event uses a continuation tied to that sense.
     """
     if pos in {"i-adj", "na-adj"}:
+        hit = adjective_tail(sense, prefix, word)
+        if hit:
+            return hit
         if _negative_sense(sense):
             return "、困ります。", "，所以很为难。"
         if "想" in (sense or ""):
@@ -777,7 +811,10 @@ def _te_tail(sense, pos, prefix=""):
             return "、選びます。", "，所以选这个。"
         if _sense_is(sense, PLEASANT):
             return "、よかったです。", "，所以挺好。"
-        return "、一目で分かります。", "，一看就知道。"
+        return None
+    hit = verb_tail(word, sense, prefix)
+    if hit:
+        return hit
     if _negative_sense(sense):
         return "、困ります。", "，所以很为难。"
     if (sense or "").startswith("借"):
@@ -785,7 +822,7 @@ def _te_tail(sense, pos, prefix=""):
     if _cognitive(sense):
         return "、そう話しました。", "，我是这么说的。"
     if _involuntary(sense):
-        return "、仕方ないです。", "，所以没办法。"
+        return None
     if _stative(sense, pos) or sense in {"会", "能", "明白", "知道", "懂", "有", "在", "需要", "像", "茫然", "慌"}:
         return "、よかったです。", "，所以挺好。"
     if _sense_is(sense, ("吃", "喝", "食")):
@@ -799,6 +836,16 @@ def _te_tail(sense, pos, prefix=""):
     if _sense_is(sense, ("变成", "变暖", "变冷", "变好", "变多", "变少", "成为")):
         return "、過ごしやすくなります。", "，就舒服多了。"
     return "みます。", "，试试看。"
+
+
+def _scene_neg(zh):
+    """Negative Chinese for one affirmative line whose gloss is not in the line."""
+    text = SCENE_NEG.get((zh or "").strip())
+    if not text:
+        return ""
+    if not any(mark in text for mark in ("不", "没", "别", "未", "并非")):
+        return ""
+    return text if text.endswith("。") else text + "。"
 
 
 def _negate(zh, sense):
@@ -826,12 +873,15 @@ def _negate(zh, sense):
         return zh.replace(sense, "没有" + sense[2:], 1)
     if sense.startswith("很") and len(sense) > 1 and sense in zh:
         return zh.replace(sense, "不" + sense[1:], 1)
+    if sense.endswith("到") and len(sense) >= 2 and sense in zh:
+        return zh.replace(sense, sense[:-1] + "不到", 1)
     if sense and sense in zh:
         index = zh.find(sense)
         prev = zh[index - 1] if index else ""
-        if prev in "请請":
+        # An empty prev is a substring of every string. Only a real character counts.
+        if prev and prev in "请請":
             return ""
-        if prev in "不没别未":
+        if prev and prev in "不没别未":
             return zh
         for marker in ("真的很", "真的", "有点", "有点儿", "比较", "太", "很", "真"):
             if zh[index - len(marker):index] == marker:
@@ -872,13 +922,14 @@ def _to_positive(zh, sense):
 
 
 def _to_past(zh, sense, pos, shifted):
-    if shifted:
-        zh = zh.replace("今天", "昨天").replace("今日", "昨天").replace("明天", "昨天")
+    if shifted or "今天" in zh or "明天" in zh:
+        zh = (zh.replace("今天", "昨天").replace("今日", "昨天").replace("明天", "昨天")
+              .replace("下个月", "上个月").replace("下個月", "上个月")
+              .replace("明年", "去年").replace("下周", "上周").replace("下星期", "上星期")
+              .replace("我觉得", "我以为").replace("昨天之内", "昨天一天"))
     stative = _stative(sense, pos)
     if stative or pos in {"i-adj", "na-adj"}:
-        if shifted and "昨天" not in zh and "当时" not in zh:
-            zh = "昨天" + _bare(zh) + "。"
-        elif not shifted and "昨天" not in zh and "当时" not in zh and "刚才" not in zh and pos in {"i-adj", "na-adj"}:
+        if "昨天" not in zh and "当时" not in zh and "刚才" not in zh:
             zh = "昨天" + _bare(zh) + "。"
         return zh
     if sense and len(sense) >= 2 and sense in zh and f"{sense}了" not in zh:
@@ -918,9 +969,12 @@ def _polarity_zh(scene, item, sense, pos, skip):
             if source == "neg":
                 present = _to_positive(base, sense) or present
             text = _negate(present, sense)
-            if text:
+            if text and _chinese_ok(text):
                 return text
-        return compose_zh(scene.get("prefix") or "", sense, "neg", skip)
+        composed = compose_zh(scene.get("prefix") or "", sense, "neg", skip)
+        if composed and _chinese_ok(composed):
+            return composed
+        return _scene_neg(base if reuse else "")
     if kind in {"ta", "past"}:
         shifted = bool(scene.get("time_shifted"))
         if reuse and source == "past" and not shifted:
@@ -955,6 +1009,14 @@ def word_negation(sense):
     return sense in {"不", "没", "没有"}
 
 
+def _chinese_ok(zh):
+    if not zh:
+        return False
+    if any(piece in zh for piece in BAD_ZH):
+        return False
+    return not any(phrase in zh for phrase in BANNED_ZH)
+
+
 def _accept(ja, zh, item, aff_zh):
     surface = item.get("surface") or ""
     if not ja or not zh or surface not in ja:
@@ -966,7 +1028,7 @@ def _accept(ja, zh, item, aff_zh):
         return False
     if "だは" in (ja or ""):
         return False
-    if any(piece in zh for piece in ("很很", "不非常", "不难以", "难以了", "可是电", "和突然", "不到底", "要不变", "不找到", "电不", "好很", "不做不到", "不很多", "不很棒")):
+    if not _chinese_ok(zh):
         return False
     kind_now = item.get("kind")
     if kind_now not in {"read", "write"}:
@@ -1019,6 +1081,13 @@ def _fresh(word, item, sense, pos):
     gloss = word.get("gloss") or ""
     if not surface or not sense:
         return None
+    if kind == "te":
+        full = full_te(word.get("word") or "", surface)
+        if full:
+            return full
+    framed = framed_clause(word.get("word") or "", pos, kind, surface, sense)
+    if framed:
+        return framed
     if pos in {"aux", "suf", "prt", "conj", "exp", "int"}:
         return None
     if "…" in gloss or "..." in gloss:
@@ -1049,7 +1118,10 @@ def _fresh(word, item, sense, pos):
                 return f"昨日は{surface}。", f"昨天{sense}。"
             return f"昨日は{surface}。", f"昨天{_degree(sense)}。"
         if kind == "te":
-            tail_ja, tail_zh = _te_tail(sense, pos)
+            tail = _te_tail(sense, pos, "", word.get("word") or "")
+            if not tail:
+                return None
+            tail_ja, tail_zh = tail
             base = sense if sense.startswith(("不", "没")) else _degree(sense)
             return f"{surface}{tail_ja}", f"{base}{tail_zh}"
     if pos == "verb" or kind in {"masu", "nai", "ta", "te", "dict"}:
@@ -1064,7 +1136,10 @@ def _fresh(word, item, sense, pos):
                 return f"昨日は{surface}。", f"昨天{sense}。"
             return f"昨日は{surface}。", f"昨天{sense}了。"
         if kind == "te":
-            tail_ja, tail_zh = _te_tail(sense, pos)
+            tail = _te_tail(sense, pos, "", word.get("word") or "")
+            if not tail:
+                return None
+            tail_ja, tail_zh = tail
             return f"{surface}{tail_ja}", f"{sense}{tail_zh}"
     if pos == "suru":
         return f"今日、{surface}。", f"今天{sense}。"
@@ -1108,7 +1183,7 @@ def _reuse_whole(sentence, chinese, item):
     return True
 
 
-def _render(scene, item, sense, pos, skip):
+def _render(scene, item, sense, pos, skip, word=None):
     kind = item["kind"]
     surface = item["surface"]
     if scene.get("mode") == "modifier":
@@ -1121,7 +1196,13 @@ def _render(scene, item, sense, pos, skip):
         elif kind in {"ta", "past"}:
             ja = f"昨日は{noun}が{surface}。" if pos == "i-adj" else f"昨日、{noun}は{surface}。"
         elif kind == "te":
-            tail_ja, _tail_zh = _te_tail(sense, pos)
+            full = full_te((word or {}).get("word") or "", surface)
+            if full:
+                return full
+            tail = _te_tail(sense, pos, "", (word or {}).get("word") or "")
+            if not tail:
+                return None
+            tail_ja, _tail_zh = tail
             ja = f"{noun}が{surface}{tail_ja}" if pos == "i-adj" else f"{noun}は{surface}{tail_ja}"
         else:
             ja = f"{noun}が{surface}。" if pos == "i-adj" else f"{noun}は{surface}。"
@@ -1131,7 +1212,9 @@ def _render(scene, item, sense, pos, skip):
             elif kind in {"ta", "past"}:
                 zh = f"昨天{noun_zh}{sense}。" if sense.startswith(("不", "没", "很", "非常")) else f"昨天{noun_zh}{_degree(sense)}。"
             elif kind == "te":
-                _tail_ja, tail_zh = _te_tail(sense, pos)
+                _tail_ja, tail_zh = _te_tail(sense, pos, "", (word or {}).get("word") or "") or ("", "")
+                if not tail_zh:
+                    return None
                 base = f"{noun_zh}{sense}" if sense.startswith(("不", "没", "很", "非常")) else f"{noun_zh}{_degree(sense)}"
                 zh = f"{base}{tail_zh}"
             else:
@@ -1153,10 +1236,17 @@ def _render(scene, item, sense, pos, skip):
         scene["prefix"] = prefix
         scene["time_shifted"] = changed
     if kind == "te":
-        tail_ja, tail_zh = _te_tail(sense, pos, prefix)
+        head = (word or {}).get("word") or ""
+        full = full_te(head, surface)
+        if full:
+            return full
+        tail = _te_tail(sense, pos, prefix, head)
+        if not tail:
+            return None
+        tail_ja, tail_zh = tail
         zh = _polarity_zh(scene, item, sense, pos, skip)
         zh = _bare(zh)
-        if not zh:
+        if not zh or "吗" in zh or "？" in zh:
             return None
         return f"{prefix}{surface}{tail_ja}", zh + tail_zh
     if kind == "ren":
@@ -1164,8 +1254,15 @@ def _render(scene, item, sense, pos, skip):
     zh = _polarity_zh(scene, item, sense, pos, skip)
     if not zh:
         return None
+    # A past or negative line has to be a statement. 「你还好吗」 cannot take 昨天.
+    if kind in {"ta", "past", "nai"} and ("吗" in zh or "？" in zh or "?" in zh):
+        return None
     if not zh.endswith(("。", "？", "！")):
         zh += "。"
+    if kind in {"ta", "past"} and "昨天" in zh and "昨日" not in prefix and "きのう" not in prefix:
+        prefix = "昨日、" + prefix
+    if "明天" in zh and "明日" not in prefix and "あした" not in prefix and "あす" not in prefix:
+        return None
     return f"{prefix}{surface}。", zh
 
 
@@ -1205,7 +1302,13 @@ def _from_genitive(word, item, sense, texts):
         if kind in {"ta", "past"}:
             return f"昨日、{noun}は{surface}。", f"昨天{label}。"
         if kind == "te":
-            tail_ja, tail_zh = _te_tail(sense, word.get("pos") or "")
+            full = full_te(word.get("word") or "", surface)
+            if full:
+                return full
+            tail = _te_tail(sense, word.get("pos") or "", "", word.get("word") or "")
+            if not tail:
+                return None
+            tail_ja, tail_zh = tail
             return f"{noun}は{surface}{tail_ja}", label + tail_zh
         if kind == "ren":
             if sense.startswith(("不", "没")):
@@ -1226,7 +1329,7 @@ def plan_inflection(word, item, texts, scene):
             if _accept(sentence, chinese, item, "" if item["kind"] in {"masu", "polite", "dict", "suru"} else _aff_zh_from_texts(texts)):
                 return sentence, chinese, "scene"
     if scene:
-        rendered = _render(scene, item, sense, pos, skip)
+        rendered = _render(scene, item, sense, pos, skip, word)
         if rendered and _accept(rendered[0], rendered[1], item, _aff_zh_from_texts(texts)):
             return rendered[0], rendered[1], "scene"
     genitive = _from_genitive(word, item, sense, texts)
@@ -1334,7 +1437,11 @@ def _attach(word, item, planned):
         _skip(word, item, "no-sentence")
         return
     ja, zh, source = planned
-    zh = (zh.replace("的的", "的").replace("不有", "不是有").replace("不无", "并非无").replace("不毫", "并非毫"))
+    # 不无聊 is already the right negative. 不无 is only wrong on a gloss that starts with 无.
+    shielded = zh.replace("不无聊", "\u0000")
+    shielded = (shielded.replace("的的", "的").replace("不有", "不是有")
+                .replace("不无", "并非无").replace("不毫", "并非毫"))
+    zh = shielded.replace("\u0000", "不无聊")
     zh = re.sub(
         r"(?<![这那一两几每])把([^不，。]{1,12})不",
         r"不把\1",

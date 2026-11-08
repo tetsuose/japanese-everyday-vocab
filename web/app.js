@@ -17,6 +17,7 @@ const state = {
   error: "",
   markLockUntil: 0,
   forms: {},
+  compare: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -278,7 +279,7 @@ function formsHtml(word, visible) {
   }).join("");
   return `<section class="forms">
     <h2>常见形式</h2>
-    <p class="form-lead">开口先看礼貌形。原形留在同一张卡上对照。每种形式都有一句自己的例句：能沿用这张卡的场景就改成这个形式，套不上就按这个词的意思另写。否定和过去的中文跟礼貌形不同。按词义新写的短句不一定写全对象。这不是逐词人工审过。</p>
+    <p class="form-lead">开口先看礼貌形。原形留在同一张卡上对照。每种形式都有一句自己的例句：能沿用这张卡的场景就改成这个形式，套不上就按这个词的意思和它要带的对象另写。否定和过去的中文跟礼貌形不同。自然发生的事不接「试试看」。例句填满不等于每句都已改完：排名 2518 以后、词典例句本身不是「する」谓语的 695 个「する」名词，礼貌形和原形仍是「今天」加上这个词；另有 187 个な形容词共 535 句仍是「今天／昨天」加上这个词，还没写成具体场景。</p>
     ${pack.note ? `<p class="form-note">${esc(pack.note)}</p>` : ""}
     ${items ? `<div class="form-grid">${items}</div>` : ""}
   </section>`;
@@ -796,6 +797,67 @@ function renderQuiz() {
   $("quiz-play")?.addEventListener("click", () => playLesson());
 }
 
+function cmpSpeaker(text, label) {
+  return `<button type="button" class="speaker" data-speak="${esc(text)}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button>`;
+}
+
+function cmpWord(item) {
+  if (!item) return `<span class="cmp-empty">—</span>`;
+  const label = `慢读：${item.surface}，${item.reading}`;
+  const alt = item.alt
+    ? `<p class="cmp-alt"><span>${esc(item.altNote || "也说")}</span><span class="cmp-word">${yomiHtml(item.altRuby, true)}${cmpSpeaker(item.altSpeak, `慢读另一读法：${item.alt}`)}</span></p>`
+    : "";
+  const zh = item.zh ? `<span class="zh">${esc(item.zh)}</span>` : "";
+  return `<div class="cmp-cell${item.special ? " is-special" : ""}"><div class="cmp-word">${yomiHtml(item.ruby, true)}${cmpSpeaker(item.speak, label)}</div>${zh}${alt}</div>`;
+}
+
+function cmpExample(example) {
+  if (!example) return "";
+  return `<p class="cmp-example"><span class="cmp-word">${yomiHtml(example.ruby, true)}${cmpSpeaker(example.speak, `慢读例句：${example.ja}`)}</span><span class="zh">${esc(example.zh)}</span></p>`;
+}
+
+function cmpTable(section) {
+  const width = section.headers.length;
+  const head = section.headers.map((header) => `<th>${esc(header)}</th>`).join("");
+  const body = section.rows.map((row) => {
+    const cells = row.cells.map((item, index) => `<td data-label="${esc(section.headers[index] || "")}">${cmpWord(item)}</td>`).join("");
+    const note = row.note ? `<tr class="cmp-note-row"><td colspan="${width}">${esc(row.note)}</td></tr>` : "";
+    return `<tr${row.special ? ` class="is-special"` : ""}>${cells}</tr>${note}`;
+  }).join("");
+  return `<div class="cmp-scroll"><table class="cmp-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function cmpCards(section) {
+  return `<div class="cmp-cards">${section.items.map((item) => `<div class="cmp-card${item.special ? " is-special" : ""}">${cmpWord(item)}</div>`).join("")}</div>`;
+}
+
+function renderCompare() {
+  $("counts").textContent = "";
+  if (!state.compare) {
+    app.innerHTML = `<div class="panel error"><h2>对照表还没加载</h2><p>学习页不受影响。请刷新后再开「对照」。</p></div>`;
+    return;
+  }
+  const data = state.compare;
+  const sections = data.sections.map((section) => {
+    const body = section.layout === "cards" ? cmpCards(section) : cmpTable(section);
+    return `<section class="cmp-section" id="cmp-${esc(section.id)}">
+      <h3>${esc(section.title)}</h3>
+      <p class="cmp-lead">${esc(section.lead || "")}</p>
+      ${cmpExample(section.example)}
+      ${cmpExample(section.example2)}
+      ${body}
+    </section>`;
+  }).join("");
+  app.innerHTML = `<article class="compare">
+    <header class="compare-head">
+      <h2>${esc(data.title)}</h2>
+      <p>${esc(data.lead)}</p>
+    </header>
+    ${sections}
+  </article>`;
+  bindSpeakers();
+}
+
 function renderAbout() {
   const meta = state.data.meta;
   const counts = meta.counts || {};
@@ -818,10 +880,12 @@ function renderAbout() {
       <p>罗马字一个假名一个音：おう是 ou，おお是 oo，えい是 ei。长音符号ー重复前面的元音。促音っ把后面的辅音写两遍，学校是 gakkou；词尾的っ写成撇号，あっ是 a'。拨音ん写成 n，后面是元音或 y 时写成 n'，原因是 gen'in。助词は、へ、を读 wa、e、o。问候和固定说法里的は也读 wa：こんにちは是 konnichiwa，こんばんは是 konbanwa，では、または、実は同样。名词里的は仍是 ha，制覇是 seiha。</p>
       <p>「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。</p>
       <p>单词和例句后面各有一个小喇叭，只按慢速 0.6 朗读。听音题的喇叭不显示日语。第一次听完再作答仍算独立作答；再听一次才算辅助。</p>
+      <h2>对照表</h2>
+      <p>导航上的「对照」把数字、星期、月份、几号、人数、东西和岁数摆在一起看。四月读しがつ，四人读よにん，一个东西是ひとつ，一个小件是いっこ，二十岁读はたち。这张表单独存放，不改八千词的编号、排名、认识了和检验。</p>
       <h2>常见形式</h2>
       <p>学习卡上开口先给礼貌形：动词是ます，い形容词、な形容词和判断句是です，名词加する时说します。原形留在同一张卡上对照，频率、词条和排序不变。类型来自词典标注。同音的另一个词仍是另一张卡。喇叭只按慢速 0.6。点「认识了」或「加入生词本」才会到下一个词。</p>
       <p>每种已经展示的形式，尽量各配一句自己的例句。能沿用这张卡原来的生活场景，就改成这个形式；语法或意思套不上，就按这个词的意思另写一句。否定不是把肯定句换个标签。过去也不一律加「了」：动作做完可以说「了」，状态和形容词的过去说「昨天」或「当时」。「今天没有时间」是现在没有；「今天不是没有时间」是把「没有」再否定一次；「昨天没有时间」才是过去。书写是同一个词的另一种写法，读音和意思不变。也读是读音不同、意思不变。</p>
-      <p>现在列出来的形式都有例句。自动检查确认：这个形式出现在句子里，假名和罗马字对齐，否定和过去的中文跟礼貌形不同。另外按词性和生成方式抽读了沿用场景、按词义新写的句子，并改过连接、否定语序和长音对齐。这不是把八千个词逐条人工审过。按词义新写的短句常常只说「今天」加上这个意思，对象和场合不一定写全。</p>
+      <p>现在列出来的 11906 个形式都有例句。自动检查确认：这个形式出现在句子里，假名和罗马字对齐，否定和过去的中文跟礼貌形不同。景色展开不再接「试试看」，「不用担心」不再接「所以很为难」，形容词不再一律「一看就知道」。动词不再写成没有对象的「今天」加这个词；排名 2500 以内、词典例句本身不是「する」谓语的名词，也改成了带对象的句子。这不是把八千个词逐条人工审过。还没改完的是：排名 2518 到 7997 的 695 个「する」名词，礼貌形和原形仍是「今日、」后面直接加这个词的「します」（1353 句）；187 个な形容词还有 535 句是「今日は」或「昨日は」直接加这个词。人可以尝试的动作仍可以用「てみる」。填满 11906 句不等于句句都正确。</p>
       <h2>检验怎么学</h2>
       <p>检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。独立答对后，下次间隔依次是 1、2、4、7、16、30 天。距离上次独立作答不到 12 小时，阶段不升，仍按当前这一档从现在重算。独立答错降一级，约 10 分钟后到期，并在这一组里插进说明和稍后重试。重试、再听一次、看原文和跳过都不改下次时间。第一次听完后作答仍算独立作答。每题反馈写着下次复习。到期的词会在你再次打开检验页时排到新词前面。页面存在这个浏览器里，不会到点提醒。已标「认识了」的词不再当新词，这个标记不会被测验清掉。反馈上的「下一题」只进入下一道测验，不会改卡片标记。</p>
       <h2>进度存在哪</h2>
@@ -833,6 +897,11 @@ function render() {
   document.querySelectorAll(".views button").forEach((button) => {
     button.classList.toggle("is-on", button.dataset.view === state.view);
   });
+  const sideTable = state.view === "compare";
+  $("toolbar").hidden = sideTable;
+  $("counts").hidden = sideTable;
+  const keys = document.querySelector(".keys");
+  if (keys) keys.hidden = sideTable;
   if (!state.data) {
     app.innerHTML = `<div class="panel error"><h2>词表还没加载</h2><p>${esc(state.error || "请用仓库里的 serve.py 打开，不要直接双击 html。")}</p></div>`;
     return;
@@ -841,6 +910,7 @@ function render() {
   else if (state.view === "groups") renderGroups();
   else if (state.view === "about") renderAbout();
   else if (state.view === "quiz") renderQuiz();
+  else if (state.view === "compare") renderCompare();
   else renderStudy();
   saveSettings();
 }
@@ -948,13 +1018,15 @@ async function main() {
   });
   syncControls();
   try {
-    const [response, formsResponse] = await Promise.all([
+    const [response, formsResponse, compareResponse] = await Promise.all([
       fetch("data/vocab.json"),
-      fetch("data/forms.json"),
+      fetch("data/forms.json?v=20261108-compare2"),
+      fetch("data/compare.json?v=20261108-compare2"),
     ]);
     if (!response.ok) throw new Error("找不到 data/vocab.json");
     const data = await response.json();
     state.forms = formsResponse.ok ? await formsResponse.json() : {};
+    state.compare = compareResponse.ok ? await compareResponse.json() : null;
     data.byId = new Map(data.words.map((word) => [word.id, word]));
     data.groupById = new Map(data.groups.map((group) => [group.id, group]));
     state.data = data;

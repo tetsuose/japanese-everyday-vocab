@@ -289,6 +289,31 @@ class FormParadigms(unittest.TestCase):
         student = FORMS["j1206900"]["items"]
         self.assertEqual([item["surface"] for item in student], ["学生です"])
         self.assertNotIn("j1371260", FORMS)
+        for pack in FORMS.values():
+            for item in pack["items"]:
+                sample = item.get("sample") or {}
+                sentence = sample.get("speak") or ""
+                chinese = sample.get("zh") or ""
+                self.assertNotIn("一目で分かります", sentence)
+                self.assertNotIn("一看就知道", chinese)
+                self.assertNotIn("広がってみ", sentence)
+                self.assertNotIn("不用担心，所以很为难", chinese)
+                self.assertNotIn("你还好吗，所以很为难", chinese)
+        hiro = next(item for item in FORMS["j1602360"]["items"] if item["kind"] == "te")
+        self.assertIn("景色が広がって", hiro["sample"]["speak"])
+        self.assertNotIn("みます", hiro["sample"]["speak"])
+        self.assertIn("远处", hiro["sample"]["zh"])
+        muyou = next(item for item in FORMS["j1530940"]["items"] if item["kind"] == "te")
+        self.assertIn("心配は無用で", muyou["sample"]["speak"])
+        self.assertNotIn("困", muyou["sample"]["speak"])
+        self.assertNotIn("为难", muyou["sample"]["zh"])
+        hairu = next(item for item in FORMS["j1465590"]["items"] if item["kind"] == "masu")
+        self.assertIn("温泉に入ります", hairu["sample"]["speak"])
+        self.assertIn("温泉", hairu["sample"]["zh"])
+        kawaii = next(item for item in FORMS["j1577200"]["items"] if item["kind"] == "te")
+        self.assertIn("可愛くて", kawaii["sample"]["speak"])
+        self.assertNotIn("一目", kawaii["sample"]["speak"])
+        self.assertIn("拍", kawaii["sample"]["zh"])
         miru = next(item for item in FORMS["j1259290"]["items"] if item["kind"] == "masu")
         self.assertEqual(miru["sample"]["source"], "predicate")
         self.assertEqual("".join(segment["t"] for segment in miru["sample"]["ruby"]), "夜、テレビを見ます。")
@@ -298,3 +323,66 @@ class FormParadigms(unittest.TestCase):
         iru = FORMS["j1577980"]
         self.assertNotIn("要", "".join(item["surface"] for item in iru["items"]))
         self.assertNotIn("猫", FORMS["j1546640"]["items"][0]["sample"]["speak"])
+
+    def test_valency_sentences_and_honest_residual(self):
+        def line(word_id, kind):
+            item = next(item for item in FORMS[word_id]["items"] if item["kind"] == kind)
+            return item["sample"]["speak"], item["sample"]["zh"]
+
+        eat_ja, eat_zh = line("j1358280", "nai")
+        self.assertIn("朝ごはんを食べない", eat_ja)
+        self.assertIn("不吃早饭", eat_zh)
+        go_ja, go_zh = line("j1578850", "ta")
+        self.assertIn("昨日", go_ja)
+        self.assertIn("京都", go_ja)
+        self.assertIn("昨天", go_zh)
+        self.assertNotIn("明天", go_zh)
+        tax_ja, tax_zh = line("j1216880", "te")
+        self.assertIn("税を含んで", tax_ja)
+        self.assertNotIn("みます", tax_ja)
+        self.assertIn("税", tax_zh)
+        stuck_ja, stuck_zh = line("j1289590", "te")
+        self.assertIn("困って、交番", stuck_ja)
+        self.assertNotIn("困ります", stuck_ja)
+        self.assertNotIn("为难", stuck_zh)
+        sale_ja, sale_zh = line("j1477810", "polite")
+        self.assertIn("新しいゲームを発売します", sale_ja)
+        self.assertIn("游戏", sale_zh)
+        name_ja, name_zh = line("j1628260", "masu")
+        self.assertIn("お名前を頂けます", name_ja)
+        self.assertNotIn("承蒙", name_zh)
+        wrong_ja, wrong_zh = line("j1493370", "polite")
+        self.assertIn("そのやり方は不正です", wrong_ja)
+        self.assertNotIn("交通往来", wrong_zh)
+        seat_ja, seat_zh = line("j1224880", "nai")
+        self.assertIn("この席で宜しくない", seat_ja)
+        self.assertIn("不可以", seat_zh)
+        think_ja, think_zh = line("j1589350", "nai")
+        self.assertIn("思わない", think_ja)
+        self.assertIn("不觉得", think_zh)
+
+        bare = 0
+        suru_words = set()
+        na_items = 0
+        verb_items = 0
+        min_rank = 99999
+        for word in VOCAB["words"]:
+            pack = FORMS.get(word["id"])
+            if not pack:
+                continue
+            for item in pack["items"]:
+                sentence = (item.get("sample") or {}).get("speak") or ""
+                if sentence in {f"今日は{item['surface']}。", f"今日、{item['surface']}。", f"昨日は{item['surface']}。", f"昨日、{item['surface']}。"}:
+                    bare += 1
+                    if word["pos"] == "suru":
+                        suru_words.add(word["id"])
+                        min_rank = min(min_rank, word["rank"])
+                    elif word["pos"] == "na-adj":
+                        na_items += 1
+                    elif word["pos"] == "verb":
+                        verb_items += 1
+        self.assertEqual(verb_items, 0)
+        self.assertEqual(len(suru_words), 695)
+        self.assertGreaterEqual(min_rank, 2518)
+        self.assertEqual(na_items, 535)
+        self.assertLess(bare, 2000)
