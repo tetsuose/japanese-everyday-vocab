@@ -67,10 +67,13 @@ function inList(word) {
 
 function matchesQuery(word, q) {
   if (!q) return true;
+  const pack = state.forms && state.forms[word.id];
+  const forms = pack ? (pack.items || []).flatMap((item) => [item.surface, item.kana, item.romaji]) : [];
   const blob = [
     word.word, word.kana, word.romaji, word.gloss, word.glossEn,
     word.example && word.example.ja, word.example && word.example.romaji,
     ...(word.kanaAlt || []), ...(word.kanaAltRomaji || []), ...(word.kanjiAlt || []),
+    ...forms,
   ].join(" ").toLowerCase();
   return blob.includes(q);
 }
@@ -118,7 +121,9 @@ function filtered() {
 
 function matchTier(word, q) {
   if (!q) return 1;
-  const fields = [word.word, word.kana, word.romaji, ...(word.kanaAlt || []), ...(word.kanjiAlt || [])]
+  const pack = state.forms && state.forms[word.id];
+  const forms = pack ? (pack.items || []).flatMap((item) => [item.surface, item.kana, item.romaji]) : [];
+  const fields = [word.word, word.kana, word.romaji, ...(word.kanaAlt || []), ...(word.kanjiAlt || []), ...forms]
     .map((value) => String(value).toLowerCase());
   if (fields.some((value) => value === q)) return 0;
   if (fields.some((value) => value.includes(q)) || String(word.gloss || "").toLowerCase().includes(q)) return 1;
@@ -248,6 +253,12 @@ function bindSpeakers() {
   });
 }
 
+function primaryItem(word) {
+  const pack = state.forms && state.forms[word.id];
+  if (!pack) return null;
+  return (pack.items || []).find((item) => item.primary) || null;
+}
+
 function formsHtml(word, visible) {
   if (state.drill && !state.revealed) return "";
   const pack = state.forms && state.forms[word.id];
@@ -255,10 +266,10 @@ function formsHtml(word, visible) {
   const items = (pack.items || []).map((item) => {
     const label = `慢读${item.label}：${item.surface}`;
     const sample = item.sample
-      ? `<p class="form-sample"><span class="form-word">${yomiHtml(item.sample.ruby, visible)}</span><span class="zh">${esc(item.sample.zh)}</span></p>`
+      ? `<p class="form-sample"><span class="sentence"><span class="form-word">${yomiHtml(item.sample.ruby, visible)}</span><button type="button" class="speaker" data-speak="${esc(item.sample.speak || "")}" aria-label="${esc(`慢读例句：${item.sample.speak || ""}`)}" title="${esc(`慢读例句：${item.sample.speak || ""}`)}">${SPEAKER_ICON}</button></span><span class="zh">${esc(item.sample.zh)}</span></p>`
       : "";
-    return `<div class="form-item">
-      <p class="form-label">${esc(item.label)}</p>
+    return `<div class="form-item${item.primary ? " is-primary" : ""}">
+      <p class="form-label">${esc(item.label)}${item.primary ? " · 开口" : ""}</p>
       <div class="form-line"><span class="form-word">${yomiHtml(item.ruby, visible)}</span><button type="button" class="speaker" data-speak="${esc(item.speak || item.kana)}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button></div>
       <p class="form-usage">${esc(item.usage || "")}</p>
       ${sample}
@@ -267,10 +278,34 @@ function formsHtml(word, visible) {
   }).join("");
   return `<section class="forms">
     <h2>常见形式</h2>
-    <p class="form-lead">只列这个词自己的变化和词典里的写法。同音的另一个词不会算进来。</p>
+    <p class="form-lead">开口先看礼貌形。原形留在同一张卡上对照。例句只在这句能安全改成这个形式，或已经核对过短句时才出现。否定、过去和て形不会共用同一句中文。同音的另一个词仍是另一张卡。</p>
     ${pack.note ? `<p class="form-note">${esc(pack.note)}</p>` : ""}
     ${items ? `<div class="form-grid">${items}</div>` : ""}
   </section>`;
+}
+
+function sayLine(word, visible) {
+  if (state.drill && !state.revealed) return "";
+  const polite = primaryItem(word);
+  if (!polite) return "";
+  const label = `慢读礼貌形：${polite.surface}`;
+  return `<p class="say-line"><span class="say-label">开口</span><span class="form-word">${yomiHtml(polite.ruby, visible)}</span><button type="button" class="speaker" data-speak="${esc(polite.speak || polite.kana)}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button></p>`;
+}
+
+function exampleHtml(word, visible) {
+  const polite = primaryItem(word);
+  const sample = polite && polite.sample && polite.sample.ruby ? polite.sample : null;
+  if (sample) {
+    const label = `慢读例句：${sample.speak || ""}`;
+    return `<div class="example">
+      <p class="ja">${yomiHtml(sample.ruby, visible)}<button type="button" class="speaker" data-speak="${esc(sample.speak || "")}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button></p>
+      <p class="zh">${esc(sample.zh)}</p>
+    </div>`;
+  }
+  return `<div class="example">
+    <p class="ja">${word.example.ruby ? yomiHtml(word.example.ruby, visible) : esc(word.example.ja)}${speakerButton(word, "sentence")}</p>
+    <p class="zh">${esc(word.example.zh)}</p>
+  </div>`;
 }
 
 function headHtml(word) {
@@ -299,16 +334,17 @@ function cardHtml(word, rows) {
         <span class="tag">${esc(word.goshu)}</span>
         <span class="tag">${esc(word.posLabel || "")}</span>
         ${word.englishLoan ? `<span class="tag loan">英语读音${word.wasei ? " · 和制" : ""}</span>` : ""}
-        ${(word.kanjiAlt || []).map((alt, index) => `<span class="tag">也写 ${word.kanjiAltRuby && word.kanjiAltRuby[index] ? yomiHtml(word.kanjiAltRuby[index], visible) : esc(alt)}</span>`).join("")}
+        ${(word.kanjiAlt || []).map((alt, index) => {
+          const body = word.kanjiAltRuby && word.kanjiAltRuby[index] ? yomiHtml(word.kanjiAltRuby[index], visible) : esc(alt);
+          return `<span class="tag alt-write"><span class="alt-label">也写</span><span class="alt-body">${body}</span></span>`;
+        }).join("")}
       </div>
       ${headHtml(word)}
+      ${sayLine(word, visible)}
       ${readingHtml(word)}
       <p class="gloss">${state.drill && !state.revealed ? "" : esc(word.gloss)}</p>
       ${word.note ? `<p class="note">${word.noteRuby ? yomiHtml(word.noteRuby, visible) : esc(word.note)}</p>` : ""}
-      <div class="example">
-        <p class="ja">${word.example.ruby ? yomiHtml(word.example.ruby, visible) : esc(word.example.ja)}${speakerButton(word, "sentence")}</p>
-        <p class="zh">${esc(word.example.zh)}</p>
-      </div>
+      ${exampleHtml(word, visible)}
       ${formsHtml(word, visible)}
       ${related.length ? `<div class="related"><h2>一起记</h2><div class="rel">${related.map((item) => `
         <div class="chip">
@@ -776,7 +812,8 @@ function renderAbout() {
       <p>「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。</p>
       <p>单词和例句后面各有一个小喇叭，只按慢速 0.6 朗读。听音题的喇叭不显示日语。第一次听完再作答仍算独立作答；再听一次才算辅助。</p>
       <h2>常见形式</h2>
-      <p>学习卡上把这个词自己的常用变化并列出来。动词列出原形、礼貌、否定、过去和て形；い形容词列出原形、否定、过去和连接；な形容词再加后面接名词的「な」。名词不硬凑活用，只列出词典里的另一种写法和必要的「する」搭配。类型来自词典标注：五段、一段、する、来る、行く、いい都按各自的规则，对不上的不猜。同音的另一个词仍是另一张卡。每个形式后面的小喇叭也是慢速 0.6。点「认识了」或「加入生词本」才会到下一个词，这些形式按钮不会跳词，也不会改检验成绩。</p>
+      <p>学习卡上开口先给礼貌形：动词是ます，い形容词、な形容词和判断句是です，名词加する时说します。原形留在同一张卡上对照，频率、词条和排序不变。否定、过去和て形仍并列，但只有这句能对上该形式时才出现例句。套不准的句子先不显示，不会拿「明天这么说」「这样之后」去套每一个词。类型来自词典标注：五段、一段、する、来る、行く、いい、ある都按各自的规则。同音的另一个词仍是另一张卡。喇叭只按慢速 0.6。点「认识了」或「加入生词本」才会到下一个词。</p>
+      <p>ある说东西或事情，礼貌形あります，て形あって。居る说人或动物，礼貌形います，て形いて。要る是需要，て形要って。射る是射箭，て形射て，读音像いて。会って是见面，合って是合适，读音像あって。这些短句是核对过的用法。其余词的礼貌例句，只在学习卡原句的谓语正好是这个词时改写；否定和过去大多先不配例句。这不是把八千个词逐条人工审过。</p>
       <h2>检验怎么学</h2>
       <p>检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。独立答对后，下次间隔依次是 1、2、4、7、16、30 天。距离上次独立作答不到 12 小时，阶段不升，仍按当前这一档从现在重算。独立答错降一级，约 10 分钟后到期，并在这一组里插进说明和稍后重试。重试、再听一次、看原文和跳过都不改下次时间。第一次听完后作答仍算独立作答。每题反馈写着下次复习。到期的词会在你再次打开检验页时排到新词前面。页面存在这个浏览器里，不会到点提醒。已标「认识了」的词不再当新词，这个标记不会被测验清掉。反馈上的「下一题」只进入下一道测验，不会改卡片标记。</p>
       <h2>进度存在哪</h2>

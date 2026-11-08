@@ -158,7 +158,7 @@
 {"id": "1207610", "gloss": "挂上", "exampleJa": "壁に絵を掛ける。", "exampleZh": "把画挂在墙上。", "note": "打电话、戴眼镜也用掛ける。"}
 {"id": "1510790", "gloss": "改变", "exampleJa": "予定が急に変わる。", "exampleZh": "计划突然变了。", "note": "変わる是自己变。变える是去改变。"}
 {"id": "1582310", "gloss": "头", "exampleJa": "頭が痛い。", "exampleZh": "头疼。"}
-{"id": "1198180", "gloss": "见面", "exampleJa": "駅で友達に会う。", "exampleZh": "在车站见朋友。", "note": "对得上、合适是合う。"}
+{"id": "1198180", "gloss": "见面", "exampleJa": "駅で友達に会う。", "exampleZh": "在车站见朋友。", "note": "五段动词。和人见面。合适要写合う。东西的「有」是ある。"}
 {"id": "1585410", "gloss": "原样", "exampleJa": "着たまま寝てしまった。", "exampleZh": "穿着衣服就睡着了。"}
 {"id": "1421850", "gloss": "放", "exampleJa": "荷物はここに置く。", "exampleZh": "行李放在这里。"}
 {"id": "1316300", "gloss": "时代", "exampleJa": "子供の時代に戻りたい。", "exampleZh": "好想回到小时候。"}
@@ -522,7 +522,7 @@
 {"id": "1305720", "gloss": "差事", "exampleJa": "使いを頼まれて店へ行った。", "exampleZh": "受人差遣去了店里。"}
 {"id": "1341000", "gloss": "春天", "exampleJa": "春になると桜が咲く。", "exampleZh": "一到春天樱花就开。"}
 {"id": "1449530", "gloss": "答案", "exampleJa": "答えを教えて。", "exampleZh": "告诉我答案。"}
-{"id": "1284430", "gloss": "符合", "exampleJa": "サイズが合う。", "exampleZh": "尺码合适。", "note": "见面是会う。合う是合适、一致。"}
+{"id": "1284430", "gloss": "合适；一致", "exampleJa": "サイズが合う。", "exampleZh": "尺码合适。", "note": "五段动词。尺寸或意见对得上。见面要写会う。"}
 {"id": "1609350", "gloss": "出生", "exampleJa": "私は大阪生まれだ。", "exampleZh": "我生在大阪。"}
 {"id": "1134370", "gloss": "成员", "exampleJa": "チームのメンバーが増えた。", "exampleZh": "队里的成员增加了。"}
 {"id": "1360930", "gloss": "担心", "exampleJa": "試験が心配だ。", "exampleZh": "担心考试。"}

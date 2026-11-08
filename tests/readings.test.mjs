@@ -28,7 +28,7 @@ test("study settings default to showing readings and keep the progress key", () 
 
 test("every headword, example, and group keeps its surface and a reading", () => {
   assert.equal(data.words.length, 8000);
-  assert.equal(data.groups.length, 86);
+  assert.equal(data.groups.length, 88);
   assert.equal(data.meta.coreSize, 3000);
   assert.ok(data.meta.reading);
   const ids = new Set();

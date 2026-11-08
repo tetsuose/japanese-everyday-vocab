@@ -139,6 +139,48 @@ input[type="search"], select {
   padding: 3px 8px;
   background: #f3ebe1;
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.tag.alt-write {
+  display: inline-flex;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  gap: 0.35em;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.tag.alt-write .alt-label,
+.tag.alt-write .alt-body {
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.tag.alt-write .alt-body {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.tag.alt-write .yomi {
+  flex: 0 0 auto;
+  max-width: none;
+  margin: 0 0.03em;
+}
+
+.tag.alt-write .yomi .base,
+.tag.alt-write .plain {
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tag.alt-write .yomi .roma,
+.tag.alt-write .yomi .kana {
+  font-size: 9px;
+  height: 1.15em;
 }
 
 .tag.loan { background: #f8e7df; color: #8a3b28; }
@@ -226,7 +268,7 @@ input[type="search"], select {
 .example .ja .plain, .note .plain, .group-card .plain, .group-study .note .plain { font-size: 22px; }
 .form-line .yomi .roma, .form-sample .yomi .roma { font-size: 13px; }
 .form-line .yomi .kana, .form-sample .yomi .kana { font-size: 14px; }
-.row .yomi .base, .member-row .yomi .base, .rel .yomi .base, .tag .yomi .base { font-size: 20px; }
+.row .yomi .base, .member-row .yomi .base, .rel .yomi .base { font-size: 20px; }
 .quiz-prompt .yomi .base { font-size: clamp(36px, 8vw, 64px); }
 .quiz-prompt .yomi .roma { font-size: 16px; }
 .quiz-prompt .yomi .kana { font-size: 18px; }
@@ -337,12 +379,32 @@ input[type="search"], select {
   background: var(--paper);
   padding: 8px 10px 10px;
 }
+.form-item.is-primary {
+  flex-basis: 100%;
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.say-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 8px;
+  margin: 2px 0 8px;
+}
+.say-label { font-size: 13px; color: var(--accent); }
+.say-line .yomi .base { font-size: 32px; line-height: 1.15; }
+.say-line .yomi .roma { font-size: 13px; }
+.say-line .yomi .kana { font-size: 14px; }
 .form-label { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
 .form-word {
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: flex-end;
   max-width: 100%;
+}
+.form-sample .form-word {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 .form-line {
   display: flex;
@@ -358,7 +420,15 @@ input[type="search"], select {
   gap: 4px 8px;
   margin: 6px 0 0;
 }
-.form-sample .zh { display: block; color: var(--muted); font-size: 13px; }
+.form-sample .sentence {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+.form-sample .zh { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 
 .status-row { margin-top: 18px; }
 .status-row button[data-set="known"].is-on { background: var(--known); color: white; border-color: var(--known); }

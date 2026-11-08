@@ -166,9 +166,9 @@ test("speakers are slow, a second click cancels, and one mark advances once", as
       };
       await click(".headword .speaker[data-say='word']");
       await new Promise((resolve) => setTimeout(resolve, 40));
-      await click(".example .speaker[data-say='sentence']");
+      await click(".example .speaker");
       await new Promise((resolve) => setTimeout(resolve, 90));
-      await click(".forms .form-item:nth-child(2) .speaker");
+      await click(".forms .form-item.is-primary .form-line .speaker");
       await new Promise((resolve) => setTimeout(resolve, 80));
 
       const logged = await send("Runtime.evaluate", {
@@ -221,7 +221,7 @@ test("speakers are slow, a second click cancels, and one mark advances once", as
       assert.equal(result.later, "later");
       assert.equal(result.quizSame, true);
       assert.deepEqual(result.buttons, ["认识了", "加入生词本"]);
-      assert.deepEqual(result.labels, ["原形", "礼貌", "否定", "过去", "て形"]);
+      assert.deepEqual(result.labels, ["礼貌 · 开口", "原形", "否定", "过去", "て形"]);
     });
   } finally {
     staticServer.kill("SIGKILL");

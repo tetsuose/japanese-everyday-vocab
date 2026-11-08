@@ -6,7 +6,8 @@ the paradigm is left out. Homophones stay on their own entries. This module
 does not merge, rank, or rewrite the word list.
 """
 
-from readings import annotate_surface
+from form_examples import CHECKED
+from readings import annotate_japanese, annotate_surface, _attach_roma, _bridge_sokuon_segments
 
 VERB_CLASS = {
     "v1", "v5u", "v5u-s", "v5k", "v5k-s", "v5g", "v5s", "v5t", "v5n",
@@ -112,25 +113,205 @@ def _ruby_item(kind, label, usage, surface, kana, speak=None, note="", sample=No
     return item
 
 
-def _sample(prefix, prefix_kana, item, suffix, suffix_kana, zh):
-    segments = []
-    if prefix:
-        segments.extend(annotate_surface(prefix, prefix_kana))
-    segments.extend(item["ruby"])
-    if suffix:
-        segments.extend(annotate_surface(suffix, suffix_kana))
-    shown = "".join(segment.get("t", "") for segment in segments)
-    if shown != f"{prefix}{item['surface']}{suffix}":
-        return None
-    return {"ruby": segments, "zh": zh}
+# These notes keep ある / 居る / 要る / 射る / 会う / 合う apart.
+# Their sentences live in form_examples.py, not in one shared template.
+SENSE_FORMS = {
+    "j1296400": {
+        "dict": {"usage": "五段。东西、植物、事情的「有、在」"},
+        "masu": {"usage": "开口说あります。东西、事情的「有、在」，不是居る。"},
+        "te": {
+            "usage": "东西或事情已经有了，再连接后面",
+            "note": "ある是五段，て形あって。说的是事物已经存在。人在场用居る的いて。会う、合う写成会って、合って，读音也像あって，但是见面和合适。",
+        },
+    },
+    "j1577980": {
+        "dict": {"usage": "一段「居る」。人、动物在场"},
+        "masu": {"usage": "开口说います。人、动物在场，不是ある，也不是射る。"},
+        "te": {
+            "usage": "这个人或动物已经在，再连接后面",
+            "note": "居る是一段，て形いて。东西用ある的あって。射る的て形也读いて，但那是射箭，写在另一张卡上。",
+        },
+    },
+    "j1546640": {
+        "dict": {"usage": "五段。需要。不是居る"},
+        "masu": {"usage": "开口说要ります。意思是需要，不是居る的います。"},
+        "te": {
+            "usage": "表示需要，再连接后面的结果",
+            "note": "要る是五段，て形要って，读いって。不是居る的いて。",
+        },
+    },
+    "j1322180": {
+        "dict": {"usage": "一段。射箭。不是居る"},
+        "masu": {"usage": "开口说射ます。对象是箭或飞镖，不是居る。"},
+        "te": {
+            "usage": "射完箭或飞镖之后",
+            "note": "射る是一段，て形射て，读いて。和居る的いて同音，但这句的对象是靶。",
+        },
+    },
+    "j1198180": {
+        "dict": {"usage": "五段。和人见面"},
+        "masu": {"usage": "开口说会います。见面。合适是合います，东西「有」是あります。"},
+        "te": {
+            "usage": "见完面之后再连接",
+            "note": "会う是五段，会って读あって。合って也读あって，但是合适。ある的あって没有「会」。",
+        },
+    },
+    "j1284430": {
+        "dict": {"usage": "五段。合适、一致。不是见面"},
+        "masu": {"usage": "开口说合います。尺寸或意见对得上，不是见面。"},
+        "te": {
+            "usage": "尺寸或意见对上之后再连接",
+            "note": "合う是五段，合って读あって。见面要写会う。ある的あって是东西有了。",
+        },
+    },
+}
 
 
-def _with_sample(item, prefix, prefix_kana, suffix, suffix_kana, zh):
+def _sentence_sample(item, sentence, zh):
+    """Read the whole sentence, then keep this form's own ruby in one piece."""
     if item is None:
         return None
-    sample = _sample(prefix, prefix_kana, item, suffix, suffix_kana, zh)
-    if sample:
-        item["sample"] = sample
+    segments, _roma, gaps = annotate_japanese(sentence)
+    if gaps or "".join(segment.get("t", "") for segment in segments) != sentence:
+        return item
+    surface = item["surface"]
+    start = sentence.find(surface)
+    if start < 0:
+        return item
+    end = start + len(surface)
+    cursor = 0
+    merged = []
+    replaced = False
+    for segment in segments:
+        text = segment.get("t", "")
+        seg_end = cursor + len(text)
+        if seg_end <= start or cursor >= end:
+            merged.append(segment)
+        elif not replaced:
+            merged.extend(item["ruby"])
+            replaced = True
+        cursor = seg_end
+    if not replaced:
+        return item
+    merged = _attach_roma(_bridge_sokuon_segments(merged))
+    if "".join(segment.get("t", "") for segment in merged) != sentence:
+        return item
+    item["sample"] = {"ruby": merged, "zh": zh}
+    return item
+
+
+def _apply_sense(item, word, key):
+    sense = SENSE_FORMS.get(word.get("id") or "", {}).get(key)
+    if not item or not sense:
+        return item
+    if sense.get("usage"):
+        item["usage"] = sense["usage"]
+    if sense.get("note"):
+        item["note"] = sense["note"]
+    return item
+
+
+_PUNCT = "。！？!?…"
+_PARTICLES = ("から", "まで", "より", "って", "は", "が", "を", "に", "で", "へ", "と", "も", "や", "の", "ね", "よ", "か", "、")
+
+
+def _is_kanji(ch):
+    return "\u4e00" <= ch <= "\u9fff"
+
+
+def _split_punct(sentence):
+    end = len(sentence)
+    while end and sentence[end - 1] in _PUNCT:
+        end -= 1
+    return sentence[:end], sentence[end:] or "。"
+
+
+def _boundary_ok(prefix):
+    if not prefix:
+        return True
+    if prefix[-1] in "、。 「」『』（）()　 ":
+        return True
+    return any(prefix.endswith(particle) for particle in _PARTICLES)
+
+
+def _can_cut(prefix, plain):
+    if plain == "" or prefix is None:
+        return False
+    if not prefix:
+        return True
+    if _is_kanji(plain[0]):
+        return not _is_kanji(prefix[-1])
+    return _boundary_ok(prefix)
+
+
+def _polite_sentence(example, plain, polite):
+    """Reuse the card's sentence only when its predicate is exactly this word."""
+    sentence = (example or {}).get("ja") or ""
+    chinese = (example or {}).get("zh") or ""
+    if not sentence or not plain or not polite or not chinese:
+        return None
+    body, punct = _split_punct(sentence)
+    for tail in ("ね", "よ", ""):
+        if body.endswith(polite + tail):
+            return sentence, chinese
+    if body.endswith(plain) and _can_cut(body[:-len(plain)], plain):
+        return body[:-len(plain)] + polite + punct, chinese
+    for source, target in (("だね", "ですね"), ("だよ", "ですよ"), ("だ", "です")):
+        ending = plain + source
+        if body.endswith(ending) and polite.endswith("です") and _can_cut(body[:-len(ending)], plain):
+            return body[:-len(source)] + target + punct, chinese
+    if body.endswith(plain + "ね") and polite.endswith("です") and _can_cut(body[:-len(plain) - 1], plain):
+        return body[:-len(plain) - 1] + polite + "ね" + punct, chinese
+    return None
+
+
+def _sample_aligned(segments, sentence, surface):
+    if "".join(segment.get("t", "") for segment in segments) != sentence:
+        return False
+    if surface not in sentence:
+        return False
+    for segment in segments:
+        text = segment.get("t") or ""
+        if any(_is_kanji(ch) for ch in text) and not segment.get("r"):
+            return False
+        kana = any("\u3040" <= ch <= "\u30ff" or "\u30a0" <= ch <= "\u30ff" for ch in text)
+        if kana and not segment.get("roma"):
+            return False
+    return True
+
+
+def _finish_sample(item, sentence, zh, source):
+    if item is None or not sentence or not zh:
+        return item
+    item = _sentence_sample(item, sentence, zh)
+    sample = item.get("sample") if item else None
+    if not sample or not _sample_aligned(sample.get("ruby") or [], sentence, item["surface"]):
+        if item and "sample" in item:
+            item.pop("sample", None)
+        return item
+    sample["source"] = source
+    sample["speak"] = sentence
+    return item
+
+
+def _attach_examples(item, word, key, plain=None):
+    if item is None:
+        return None
+    checked = CHECKED.get(word.get("id") or "", {}).get(key)
+    if checked:
+        return _finish_sample(item, checked[0], checked[1], "checked")
+    if key in {"masu", "polite"}:
+        pair = _polite_sentence(word.get("example") or {}, plain if plain is not None else (word.get("word") or ""), item["surface"])
+        if pair:
+            return _finish_sample(item, pair[0], pair[1], "predicate")
+    if key == "dict":
+        example = word.get("example") or {}
+        sentence = example.get("ja") or ""
+        chinese = example.get("zh") or ""
+        body, _punct = _split_punct(sentence)
+        dictionary = word.get("word") or ""
+        if dictionary and body.endswith(dictionary) and _can_cut(body[:-len(dictionary)], dictionary):
+            return _finish_sample(item, sentence, chinese, "dictionary")
     return item
 
 
@@ -203,7 +384,7 @@ def _verb_items(kind, word, kana):
             nai_note = "ある的否定是「ない」，不是「あらない」。"
         return [
             ("dict", "原形", "词典里的基本形", kana, "", "", ""),
-            ("masu", "礼貌", "对别人说", masu, masu_note, "明日", "あした"),
+            ("masu", "礼貌", "开口先说这个", masu, masu_note, "", ""),
             ("nai", "否定", "不做、不是", nai, nai_note, "あまり", "あまり"),
             ("ta", "过去", "已经发生", ta, ta_note, "もう", "もう"),
             ("te", "て形", "连接，或后面接请求", te, te_note, "", ""),
@@ -214,7 +395,7 @@ def _verb_items(kind, word, kana):
         stem = kana[:-1]
         return [
             ("dict", "原形", "词典里的基本形", kana, "", "", ""),
-            ("masu", "礼貌", "对别人说", stem + "ます", "", "明日", "あした"),
+            ("masu", "礼貌", "开口先说这个", stem + "ます", "", "", ""),
             ("nai", "否定", "不做、不是", stem + "ない", "", "あまり", "あまり"),
             ("ta", "过去", "已经发生", stem + "た", "", "もう", "もう"),
             ("te", "て形", "连接，或后面接请求", stem + "て", "", "", ""),
@@ -225,7 +406,7 @@ def _verb_items(kind, word, kana):
         prefix = kana[:-2]
         return [
             ("dict", "原形", "词典里的基本形", kana, "", "", ""),
-            ("masu", "礼貌", "对别人说", prefix + "きます", "「来」在礼貌形里读 ki。", "明日", "あした"),
+            ("masu", "礼貌", "开口先说这个", prefix + "きます", "「来」在礼貌形里读 ki。", "", ""),
             ("nai", "否定", "不来", prefix + "こない", "「来」在否定里读 ko。", "あまり", "あまり"),
             ("ta", "过去", "已经来了", prefix + "きた", "「来」在过去里读 ki。", "もう", "もう"),
             ("te", "て形", "连接，或后面接请求", prefix + "きて", "「来」在て形里读 ki。", "", ""),
@@ -236,7 +417,7 @@ def _verb_items(kind, word, kana):
         prefix = kana[:-2]
         rows = [
             ("dict", "原形", "词典里的基本形", kana, "", "", ""),
-            ("masu", "礼貌", "对别人说", prefix + "します", "", "明日", "あした"),
+            ("masu", "礼貌", "开口先说这个", prefix + "します", "", "", ""),
         ]
         if kind == "vs-i":
             rows.append(("nai", "否定", "不做", prefix + "しない", "", "あまり", "あまり"))
@@ -266,27 +447,30 @@ def _adjective_rows(kind, word, kana):
             return None
         note = "「いい」的否定、过去和连接用「よ」，不是在「い」后面直接加。"
         return [
+            ("polite", "礼貌", "开口加です，不加ます", word + "です", kana + "です", ""),
             ("dict", "原形", "词典里的基本形", word, kana, ""),
-            ("nai", "否定", "不太这样", surf_stem + "よくない", kana_stem + "くない", note),
-            ("past", "过去", "以前是这样", surf_stem + "よかった", kana_stem + "かった", note),
-            ("te", "连接", "这样，然后接下一个", surf_stem + "よくて", kana_stem + "くて", note),
+            ("nai", "否定", "否定用よくない", surf_stem + "よくない", kana_stem + "くない", note),
+            ("past", "过去", "过去用よかった", surf_stem + "よかった", kana_stem + "かった", note),
+            ("te", "连接", "连接后面用よくて", surf_stem + "よくて", kana_stem + "くて", note),
         ]
     if kind == "i-adj":
         if not kana.endswith("い") or not word.endswith("い"):
             return None
         return [
+            ("polite", "礼貌", "开口加です，不加ます", word + "です", kana + "です", ""),
             ("dict", "原形", "词典里的基本形", word, kana, ""),
-            ("nai", "否定", "不太这样", apply_stem(word, kana, kana[:-1] + "くない"), kana[:-1] + "くない", ""),
-            ("past", "过去", "以前是这样", apply_stem(word, kana, kana[:-1] + "かった"), kana[:-1] + "かった", ""),
-            ("te", "连接", "这样，然后接下一个", apply_stem(word, kana, kana[:-1] + "くて"), kana[:-1] + "くて", ""),
+            ("nai", "否定", "否定用くない", apply_stem(word, kana, kana[:-1] + "くない"), kana[:-1] + "くない", ""),
+            ("past", "过去", "过去用かった", apply_stem(word, kana, kana[:-1] + "かった"), kana[:-1] + "かった", ""),
+            ("te", "连接", "连接后面用くて", apply_stem(word, kana, kana[:-1] + "くて"), kana[:-1] + "くて", ""),
         ]
     if kind == "na-adj":
         return [
+            ("polite", "礼貌", "开口加です，不加ます", word + "です", kana + "です", ""),
             ("dict", "原形", "词典里的基本形", word, kana, ""),
             ("ren", "连体", "后面接名词时加な", apply_stem(word, kana, kana + "な"), kana + "な", ""),
             ("nai", "否定", "口语里说「じゃない」", apply_stem(word, kana, kana + "じゃない"), kana + "じゃない", ""),
-            ("past", "过去", "以前是这样", apply_stem(word, kana, kana + "だった"), kana + "だった", ""),
-            ("te", "连接", "这样，然后接下一个", apply_stem(word, kana, kana + "で"), kana + "で", ""),
+            ("past", "过去", "过去用だった", apply_stem(word, kana, kana + "だった"), kana + "だった", ""),
+            ("te", "连接", "连接后面用で", apply_stem(word, kana, kana + "で"), kana + "で", ""),
         ]
     return None
 
@@ -324,14 +508,10 @@ def build_pack(word, pos_tags):
                     note = "有的形式对不上读音，这里整组不列。"
                     items = []
                     break
-                if key == "masu":
-                    item = _with_sample(item, prefix, prefix_kana, "", "", "明天这么说。")
-                elif key == "nai":
-                    item = _with_sample(item, prefix, prefix_kana, "", "", "不太这样。")
-                elif key == "ta":
-                    item = _with_sample(item, prefix, prefix_kana, "", "", "已经这样了。")
-                elif key == "te":
-                    item = _with_sample(item, "", "", "から", "から", "这样之后。")
+                item = _apply_sense(item, word, key)
+                if key in {"masu", "polite"}:
+                    item["primary"] = True
+                item = _attach_examples(item, word, key)
                 items.append(item)
     elif kind in {"adj-ix", "i-adj", "na-adj"}:
         rows = _adjective_rows(kind, surface, kana)
@@ -345,29 +525,39 @@ def build_pack(word, pos_tags):
                     break
                 speak = word.get("speak") if key == "dict" and word.get("speak") else new_kana
                 item = _ruby_item(key, label, usage, written, new_kana, speak, form_note)
+                if item is None and key == "polite":
+                    continue
                 if item is None:
                     note = "有的形式对不上读音，这里整组不列。"
                     items = []
                     break
-                if key == "nai":
-                    item = _with_sample(item, "あまり", "あまり", "", "", "不太这样。")
-                elif key == "past":
-                    item = _with_sample(item, "昨日", "きのう", "", "", "昨天是这样。")
-                elif key == "te":
-                    item = _with_sample(item, "", "", "、それから", "、それから", "这样，然后。")
-                elif key == "ren":
-                    item = _with_sample(item, "", "", "人", "ひと", "修饰后面的人。")
+                if key in {"masu", "polite"}:
+                    item["primary"] = True
+                item = _attach_examples(item, word, key)
                 items.append(item)
     elif kind == "suru-noun":
         if kana and surface and not surface.endswith("する") and not kana.endswith("する"):
-            written = apply_stem(surface, kana, kana + "する")
-            item = _ruby_item("suru", "搭配", "后面加「する」就能当动词说", written, kana + "する")
-            item = _with_sample(item, "毎日", "まいにち", "", "", "每天这么做。")
-            if item:
-                items.append(item)
+            polite_written = apply_stem(surface, kana, kana + "します")
+            plain_written = apply_stem(surface, kana, kana + "する")
+            polite = _ruby_item("polite", "礼貌", "开口说「します」。不是在名词后面加ます。", polite_written, kana + "します")
+            plain = _ruby_item("suru", "普通形", "同一个搭配的普通体", plain_written, kana + "する")
+            if polite:
+                polite["primary"] = True
+                polite = _attach_examples(polite, word, "polite", plain_written)
+                items.append(polite)
+            if plain:
+                plain = _attach_examples(plain, word, "suru", plain_written)
+                items.append(plain)
+    elif kind == "plain" and (word.get("pos") or "") == "n":
+        polite = _ruby_item("polite", "礼貌", "判断句说「です」，不加ます", surface + "です", kana + "です")
+        polite = _attach_examples(polite, word, "polite")
+        if polite and polite.get("sample"):
+            polite["primary"] = True
+            items.append(polite)
     elif kind is None:
         note = reason
     items.extend(_writing_items(word))
+    items.sort(key=lambda item: {"polite": 0, "masu": 0, "dict": 1, "suru": 2, "nai": 3, "ren": 4, "ta": 5, "past": 5, "te": 6, "write": 7, "read": 8}.get(item["kind"], 9))
     if not items and not note:
         return None
     pack = {"items": items}

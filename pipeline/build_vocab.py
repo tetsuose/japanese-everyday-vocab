@@ -993,7 +993,11 @@ def resolve_groups(words: list[dict], groups_spec: list[dict]) -> list[dict]:
                 or norm_kana(member["kana"]) in {norm_kana(word["kana"]), *[norm_kana(x) for x in word["labels"]]}
             ]
             if hits:
-                # prefer the closest rank (most frequent)
+                # いる matches 居る、要る and 射る. When one headword is exactly
+                # the member, keep that entry. どっち stays a reading of どちら.
+                exact = [word for word in hits if word["word"] == member["word"]]
+                if exact:
+                    hits = exact
                 hits.sort(key=lambda word: word["rank"])
                 if hits[0]["id"] not in ids:
                     ids.append(hits[0]["id"])
