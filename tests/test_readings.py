@@ -97,6 +97,15 @@ class SpokenContext(unittest.TestCase):
         self.assertEqual(tteru["roma"], "tteru")
         self.assertIn("tteru", roma)
 
+    def test_sokuon_boundary_doubles_the_consonant(self):
+        yatte = readings.annotate_japanese("やって")[0]
+        self.assertEqual([segment["t"] for segment in yatte], ["やって"])
+        self.assertEqual(yatte[0]["roma"], "yatte")
+        self.assertNotIn("'", yatte[0]["roma"])
+        magatte = readings.annotate_japanese("まがってください")[0]
+        self.assertTrue(any(segment["t"] == "まがって" and segment["roma"] == "magatte" for segment in magatte))
+        self.assertFalse(any(segment.get("roma", "").endswith("'") for segment in magatte))
+
     def test_katakana_keeps_a_hiragana_tier(self):
         segment = readings.annotate_surface("コーヒー", "こーひー")[0]
         self.assertEqual(segment["r"], "こーひー")
@@ -132,6 +141,21 @@ class NoteCitations(unittest.TestCase):
     def test_chinese_month_is_not_read_as_japanese(self):
         segments, _roma, _gaps = readings.annotate_mixed("四月份里的一个东西。", {"四月": "しがつ", "西": "にし"}, {"四月": "しがつ", "西": "にし"})
         self.assertEqual(segments, [{"t": "四月份里的一个东西。"}])
+
+    def test_kana_citation_is_one_run_and_chinese_stays_plain(self):
+        note = "问方法用どうやって。位置有うしろ、した。右转说まがってください。学校是がっこう。"
+        segments, roma, _gaps = readings.annotate_mixed(note, set(), {})
+        found = {segment["t"]: segment.get("roma") for segment in segments}
+        self.assertEqual(found["どうやって"], "douyatte")
+        self.assertEqual(found["うしろ"], "ushiro")
+        self.assertEqual(found["した"], "shita")
+        self.assertEqual(found["まがってください"], "magattekudasai")
+        self.assertEqual(found["がっこう"], "gakkou")
+        self.assertNotIn("'", roma)
+        self.assertNotIn("ya'", roma)
+        self.assertEqual("".join(segment["t"] for segment in segments), note)
+        chinese = readings.annotate_mixed("认识了这个词。", set(), {})[0]
+        self.assertEqual(chinese, [{"t": "认识了这个词。"}])
 
 
 if __name__ == "__main__":

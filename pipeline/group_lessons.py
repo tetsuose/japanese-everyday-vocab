@@ -586,6 +586,61 @@ def _phrase_group(spec: dict, lexicon: set[str], readings: dict[str, str]) -> tu
     }, problems
 
 
+LOCAL_CARDS = (
+    {
+        "group": "temp",
+        "after": "j1586420",
+        "id": "phrase-atatakai",
+        "word": "暖かい",
+        "kana": "あたたかい",
+        "gloss": "暖和（空气、季节）",
+        "posLabel": "い形容词",
+        "note": "说空气、房间、季节暖和，用暖かい。汤、饭和心情用温かい，读音一样，汉字不同。礼貌形是暖かいです。原形不加です。",
+        "example": ("今日は暖かいです。", "今天很暖和。"),
+        "plain": ("今日は暖かい。", "今天很暖和。"),
+    },
+    {
+        "group": "hayai",
+        "after": "j1404975",
+        "id": "phrase-hayai",
+        "word": "速い",
+        "kana": "はやい",
+        "gloss": "快（速度）",
+        "posLabel": "い形容词",
+        "note": "说车、说话、走路的速度，用速い。时间早、来得及用早い，读音一样，汉字不同。礼貌形是速いです。原形不加です。",
+        "example": ("この電車は速いです。", "这趟电车很快。"),
+        "plain": ("この電車は速い。", "这趟电车很快。"),
+    },
+)
+
+
+def _local_card(spec: dict, lexicon: set[str], readings: dict[str, str]) -> tuple[dict, list[str]]:
+    """A contrast member that is not one of the 8000 headwords and has no rank."""
+    problems = []
+    ruby, head_roma = _head(spec["word"], spec["kana"], readings)
+    example, example_gaps = _pack(*spec["example"], readings)
+    plain, plain_gaps = _pack(*spec["plain"], readings)
+    note_ruby, note_roma, note_gaps = _refresh_note(spec["note"], lexicon, readings)
+    problems.extend(f"{spec['id']}:{gap}" for gap in example_gaps + plain_gaps + note_gaps)
+    return {
+        "id": spec["id"],
+        "phrase": True,
+        "after": spec["after"],
+        "word": spec["word"],
+        "kana": spec["kana"],
+        "speak": spec["kana"],
+        "romaji": romaji(spec["kana"]) or head_roma,
+        "ruby": ruby,
+        "gloss": spec["gloss"],
+        "posLabel": spec["posLabel"],
+        "note": spec["note"],
+        "noteRuby": note_ruby,
+        "noteRomaji": note_roma,
+        "example": example,
+        "plain": plain,
+    }, problems
+
+
 def _dedupe(ids: list[str]) -> list[str]:
     seen = set()
     ordered = []
@@ -711,4 +766,26 @@ def apply_group_lessons(groups: list[dict], words: list[dict]) -> tuple[list[dic
             _link(by_id, built["id"], built["wordIds"])
 
     kept = [group for group in groups if group["id"] not in {item["id"] for item in phrase_groups}]
-    return phrase_groups + kept, problems
+    result = phrase_groups + kept
+    by_result = {group["id"]: group for group in result}
+    for group in result:
+        title_ruby, title_roma, title_gaps = _refresh_note(group.get("title") or "", lexicon, readings)
+        note_ruby, note_roma, note_gaps = _refresh_note(group.get("note") or "", lexicon, readings)
+        group["titleRuby"] = title_ruby
+        group["titleRomaji"] = title_roma
+        group["noteRuby"] = note_ruby
+        group["noteRomaji"] = note_roma
+        problems.extend(f"{group['id']}:title:{item}" for item in title_gaps)
+        problems.extend(f"{group['id']}:note:{item}" for item in note_gaps)
+    cards_by_group = {}
+    for spec in LOCAL_CARDS:
+        card, gaps = _local_card(spec, lexicon, readings)
+        cards_by_group.setdefault(spec["group"], []).append(card)
+        problems.extend(gaps)
+    for gid, cards in cards_by_group.items():
+        group = by_result.get(gid)
+        if group is None:
+            problems.append(f"missing-local-group:{gid}")
+            continue
+        group["supplements"] = cards
+    return result, problems

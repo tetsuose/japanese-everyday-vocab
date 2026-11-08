@@ -82,7 +82,18 @@ function matchesQuery(word, q) {
 function groupMembers(group) {
   if (!group) return [];
   if (group.phrases && group.phrases.length >= 2) return group.phrases;
-  return (group.wordIds || []).map(wordById).filter(Boolean);
+  const words = (group.wordIds || []).map(wordById).filter(Boolean);
+  const extra = group.supplements || [];
+  if (!extra.length) return words;
+  const deck = [];
+  const pending = extra.slice();
+  for (const word of words) {
+    deck.push(word);
+    for (let index = pending.length - 1; index >= 0; index -= 1) {
+      if (pending[index].after === word.id) deck.push(pending.splice(index, 1)[0]);
+    }
+  }
+  return deck.concat(pending);
 }
 
 function activeDeck() {
@@ -1118,8 +1129,8 @@ async function main() {
   syncControls();
   try {
     const [response, formsResponse, compareResponse] = await Promise.all([
-      fetch("data/vocab.json?v=20261108-grp1"),
-      fetch("data/forms.json?v=20261108-sense11"),
+      fetch("data/vocab.json?v=20261108-grp2"),
+      fetch("data/forms.json?v=20261108-sense12"),
       fetch("data/compare.json?v=20261108-num1"),
     ]);
     if (!response.ok) throw new Error("找不到 data/vocab.json");

@@ -259,19 +259,44 @@
     });
   }
 
+  function geminateHead(segment) {
+    if (!segment || ["は", "へ", "を"].includes(segment.t)) return false;
+    const head = [...spokenOf(segment)][0] || "";
+    return !!head && !"あいうえおんっ".includes(head);
+  }
+
   function bridgeSokuon(segments) {
     const out = [];
-    for (let index = 0; index < segments.length; index += 1) {
+    let index = 0;
+    while (index < segments.length) {
       const segment = { ...(segments[index] || { t: "" }) };
       const next = segments[index + 1];
       if (segment.t === "っ" && !segment.r && !segment.roma && next && next.t) {
         const merged = { t: "っ" + next.t, recovered: true };
         if (next.r) merged.r = "っ" + next.r;
         out.push(merged);
-        index += 1;
+        index += 2;
+        continue;
+      }
+      // やっ + て was ya' beside te. The doubled consonant belongs on one run: yatte.
+      // Do not mark it recovered: that would also swallow the particle before it.
+      if (
+        spokenOf(segment).endsWith("っ")
+        && next
+        && kanaOnly(segment)
+        && kanaOnly(next)
+        && geminateHead(next)
+      ) {
+        const text = (segment.t || "") + (next.t || "");
+        const merged = { t: text };
+        const spoken = romaji(text);
+        if (spoken) merged.roma = spoken;
+        out.push(merged);
+        index += 2;
         continue;
       }
       out.push(segment);
+      index += 1;
     }
     return out;
   }

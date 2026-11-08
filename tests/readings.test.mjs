@@ -79,6 +79,15 @@ test("every headword, example, and group keeps its surface and a reading", () =>
       assert.equal(bareKanji(phrase.plain.ruby).length, 0);
       if (phrase.note) assert.equal(surface(phrase.noteRuby), phrase.note);
     }
+    for (const card of group.supplements || []) {
+      assert.equal(card.phrase, true);
+      assert.equal(typeof card.rank, "undefined");
+      assert.equal(surface(card.ruby), card.word);
+      assert.equal(bareKanji(card.ruby).length, 0);
+      assert.equal(surface(card.example.ruby), card.example.ja);
+      assert.equal(surface(card.plain.ruby), card.plain.ja);
+      assert.equal(surface(card.noteRuby), card.note);
+    }
   }
 });
 

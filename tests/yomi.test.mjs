@@ -93,6 +93,12 @@ test("rendered gaps keep romaji and a kana tier without marking Chinese", () => 
   assert.equal(verb.t, "ってる");
   assert.equal(verb.roma, "tteru");
   assert.equal(verb.r, undefined);
+  const chopped = Kana.prepare([{ t: "やっ", roma: "ya'" }, { t: "て", roma: "te" }, { t: "まがっ", roma: "maga'" }, { t: "て", roma: "te" }], lexicon);
+  assert.deepEqual([...chopped.map((segment) => segment.t)], ["やって", "まがって"]);
+  assert.deepEqual([...chopped.map((segment) => segment.roma)], ["yatte", "magatte"]);
+  const turn = Kana.prepare([{ t: "に", roma: "ni" }, { t: "まがっ", roma: "maga'" }, { t: "て", roma: "te" }], lexicon);
+  assert.deepEqual([...turn.map((segment) => segment.t)], ["に", "まがって"]);
+  assert.equal(turn[1].roma, "magatte");
   const particle = Kana.prepare([{ t: "は", r: "わ", roma: "wa" }], lexicon)[0];
   assert.equal(particle.roma, "wa");
   assert.equal(particle.r, "わ");
@@ -176,7 +182,7 @@ test("the page renders those paths and does not reveal a listening prompt", () =
   assert.match(app, /yomi bare/);
   assert.match(app, /state\.view === "kana"/);
   assert.match(html, /data-view="kana">五十音/);
-  assert.match(html, /gojuon\.js\?v=20261108-kana2/);
+  assert.match(html, /gojuon\.js\?v=20261108-kana3/);
   assert.match(css, /\.kana-chart/);
   assert.match(css, /\.kana-line \{\s*display: inline-flex;\s*flex-direction: row;/);
   assert.match(css, /\.kana-hira \{ font-size: 32px;/);

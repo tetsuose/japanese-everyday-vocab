@@ -613,6 +613,52 @@ def rescue_spans(text: str, spanned, lexicon: dict[str, str]):
     return result
 
 
+def _segment_spoken(segment: dict) -> str:
+    if segment.get("r"):
+        return kata_to_hira(segment["r"])
+    text = segment.get("t") or ""
+    if has_kanji(text):
+        return ""
+    return kata_to_hira(text)
+
+
+def _kana_only(segment: dict) -> bool:
+    text = segment.get("t") or ""
+    return bool(text) and all(_is_kana_char(ch) for ch in text)
+
+
+def _geminate_head(segment: dict) -> bool:
+    """っ doubles the next consonant. It does not attach to a vowel or は/へ/を."""
+    if (segment.get("t") or "") in {"は", "へ", "を"}:
+        return False
+    spoken = _segment_spoken(segment)
+    head = spoken[:1]
+    return bool(head) and head not in "あいうえおんっ"
+
+
+def _merge_sokuon_tokens(segments: list[dict]) -> list[dict]:
+    """やっ + て is yatte, not ya' beside te. A final っ with nothing after it stays a'."""
+    out = []
+    index = 0
+    while index < len(segments):
+        segment = segments[index]
+        nxt = segments[index + 1] if index + 1 < len(segments) else None
+        if (
+            _segment_spoken(segment).endswith("っ")
+            and nxt is not None
+            and _kana_only(segment)
+            and _kana_only(nxt)
+            and not _is_punct(nxt.get("t") or "")
+            and _geminate_head(nxt)
+        ):
+            out.append({"t": (segment.get("t") or "") + (nxt.get("t") or "")})
+            index += 2
+            continue
+        out.append(segment)
+        index += 1
+    return _attach_roma(out)
+
+
 def annotate_tokens(tokens: list[Token]):
     segments = []
     romaji_parts = []
@@ -645,7 +691,7 @@ def annotate_tokens(tokens: list[Token]):
             romaji_parts.append(token_roma)
         elif reading or (has_kana(token.surface) and not has_kanji(token.surface)):
             gaps.append("roma:" + token.surface)
-    segments = _attach_roma(_bridge_sokuon_segments(segments))
+    segments = _merge_sokuon_tokens(_attach_roma(_bridge_sokuon_segments(segments)))
     return segments, _join_romaji(romaji_parts), gaps
 
 
@@ -1032,14 +1078,63 @@ def _stamp_citations(note: str, segments: list[dict]) -> list[dict]:
     return out
 
 
+def _coalesce_kana_runs(segments: list[dict]) -> list[dict]:
+    """A kana citation in a Chinese note is one run: どうやって is douyatte, うしろ is ushiro.
+
+    MeCab splits those runs into どう + やっ + て and うし + ろ. The joined
+    romaji then hides the doubled consonant, while each run still shows ya'.
+    Chinese, kanji, and punctuation stay on their own segments.
+    """
+    out = []
+    index = 0
+    while index < len(segments):
+        segment = segments[index]
+        text = segment.get("t") or ""
+        if not _kana_only(segment) or _is_punct(text):
+            out.append(segment)
+            index += 1
+            continue
+        end = index + 1
+        while end < len(segments):
+            nxt = segments[end].get("t") or ""
+            if not _kana_only(segments[end]) or _is_punct(nxt):
+                break
+            end += 1
+        if end == index + 1:
+            out.append(segment)
+            index = end
+            continue
+        merged = "".join((segments[i].get("t") or "") for i in range(index, end))
+        _pieces, roma, _gaps = annotate_japanese(merged)
+        compact = (roma or "").replace(" ", "") or romaji(merged) or ""
+        piece = {"t": merged}
+        if compact:
+            piece["roma"] = compact
+        out.append(piece)
+        index = end
+    return out
+
+
 def _segment_romaji(segments: list[dict]) -> str:
-    parts = []
+    """Join a note's readings. Chinese between two citations must not turn そっ + そう into sossou."""
+    chunks = []
+    buf = []
+
+    def flush() -> None:
+        if buf:
+            chunks.append(_join_romaji(buf))
+            buf.clear()
+
     for segment in segments:
+        text = segment.get("t") or ""
         if segment.get("roma"):
-            parts.append(segment["roma"])
-        elif _is_punct(segment.get("t") or ""):
-            parts.append(segment.get("t") or "")
-    return _join_romaji(parts)
+            buf.append(segment["roma"])
+        elif _is_punct(text):
+            buf.append(text)
+        else:
+            flush()
+    flush()
+    return " ".join(chunk for chunk in chunks if chunk).strip()
 
 
 def annotate_mixed(text: str, lexicon: set[str], readings: dict[str, str] | None = None):
@@ -1110,7 +1205,7 @@ def annotate_mixed(text: str, lexicon: set[str], readings: dict[str, str] | None
     segments = _merge_recovered(_expand_plain_notes(segments, readings or {}))
     segments = _prefer_lexicon_reading(segments, readings or {})
     segments = _stamp_citations(text, segments)
-    segments = _strip_note_flags(_attach_roma(_bridge_sokuon_segments(segments)))
+    segments = _coalesce_kana_runs(_strip_note_flags(_attach_roma(_bridge_sokuon_segments(segments))))
     if "".join(segment.get("t") or "" for segment in segments) != text:
         return _merge_plain(segments), _join_romaji(romaji_parts), gaps
     return segments, _segment_romaji(segments) or _join_romaji(romaji_parts), gaps
