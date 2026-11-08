@@ -15,6 +15,8 @@ const state = {
   index: 0,
   groupId: null,
   error: "",
+  markLockUntil: 0,
+  forms: {},
 };
 
 const $ = (id) => document.getElementById(id);
@@ -190,7 +192,7 @@ function renderCounts(rows) {
     else if (status === "later") later += 1;
   }
   const listName = state.list === "core" ? "生活核心" : "生活扩展";
-  $("counts").textContent = `${listName}当前 ${rows.length} 词 · 认识了 ${known} · 学习中 ${learning} · 以后 ${later}`;
+  $("counts").textContent = `${listName}当前 ${rows.length} 词 · 认识了 ${known} · 生词本 ${learning} · 以后 ${later}`;
 }
 
 function readingVisible(scope) {
@@ -220,14 +222,66 @@ function readingHtml(word) {
   return `<p class="reading"><small>也说 ${alts.join(" / ")}</small></p>`;
 }
 
+const SPEAKER_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4zm10.2 2.5a3.2 3.2 0 0 0-1.7-2.8v5.6a3.2 3.2 0 0 0 1.7-2.8z"/></svg>`;
+
+function speakerButton(word, kind) {
+  const sentence = word.example && word.example.ja;
+  const label = kind === "sentence" ? `慢读例句：${sentence || ""}` : `慢读单词：${word.word}`;
+  return `<button type="button" class="speaker" data-say="${kind}" data-word="${esc(word.id)}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button>`;
+}
+
+function bindSpeakers() {
+  app.querySelectorAll("[data-say], [data-speak]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (button.dataset.speak) {
+        speak(button.dataset.speak, SeikatsuSpeech.SLOW_RATE);
+        if (state.drill) {
+          state.revealed = true;
+          render();
+        }
+        return;
+      }
+      const word = wordById(button.dataset.word);
+      if (word) say(word, button.dataset.say);
+    });
+  });
+}
+
+function formsHtml(word, visible) {
+  if (state.drill && !state.revealed) return "";
+  const pack = state.forms && state.forms[word.id];
+  if (!pack || (!(pack.items || []).length && !pack.note)) return "";
+  const items = (pack.items || []).map((item) => {
+    const label = `慢读${item.label}：${item.surface}`;
+    const sample = item.sample
+      ? `<p class="form-sample"><span class="form-word">${yomiHtml(item.sample.ruby, visible)}</span><span class="zh">${esc(item.sample.zh)}</span></p>`
+      : "";
+    return `<div class="form-item">
+      <p class="form-label">${esc(item.label)}</p>
+      <div class="form-line"><span class="form-word">${yomiHtml(item.ruby, visible)}</span><button type="button" class="speaker" data-speak="${esc(item.speak || item.kana)}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button></div>
+      <p class="form-usage">${esc(item.usage || "")}</p>
+      ${sample}
+      ${item.note ? `<p class="form-note">${esc(item.note)}</p>` : ""}
+    </div>`;
+  }).join("");
+  return `<section class="forms">
+    <h2>常见形式</h2>
+    <p class="form-lead">只列这个词自己的变化和词典里的写法。同音的另一个词不会算进来。</p>
+    ${pack.note ? `<p class="form-note">${esc(pack.note)}</p>` : ""}
+    ${items ? `<div class="form-grid">${items}</div>` : ""}
+  </section>`;
+}
+
 function headHtml(word) {
   const kanaOnly = word.word === word.kana && !(word.kanjiAlt || []).length;
+  const speaker = speakerButton(word, "word");
   if (state.drill && !state.revealed && kanaOnly) {
-    return `<p class="headword"><span class="mask">词</span></p>`;
+    return `<p class="headword"><span class="mask">词</span>${speaker}</p>`;
   }
   const visible = readingVisible("card");
   const body = word.ruby ? yomiHtml(word.ruby, visible) : esc(word.word);
-  return `<h2 class="headword">${body}</h2>`;
+  return `<h2 class="headword">${body}${speaker}</h2>`;
 }
 
 function cardHtml(word, rows) {
@@ -251,27 +305,24 @@ function cardHtml(word, rows) {
       ${readingHtml(word)}
       <p class="gloss">${state.drill && !state.revealed ? "" : esc(word.gloss)}</p>
       ${word.note ? `<p class="note">${word.noteRuby ? yomiHtml(word.noteRuby, visible) : esc(word.note)}</p>` : ""}
-      <div class="audio-row">
-        <button type="button" class="btn primary" data-say="word">读单词</button>
-        <button type="button" class="btn" data-say="word-slow">慢一点</button>
-        <button type="button" class="btn" data-say="sentence">读例句</button>
-        <button type="button" class="btn" data-say="sentence-slow">例句慢读</button>
-      </div>
       <div class="example">
-        <p class="ja">${word.example.ruby ? yomiHtml(word.example.ruby, visible) : esc(word.example.ja)}</p>
+        <p class="ja">${word.example.ruby ? yomiHtml(word.example.ruby, visible) : esc(word.example.ja)}${speakerButton(word, "sentence")}</p>
         <p class="zh">${esc(word.example.zh)}</p>
       </div>
+      ${formsHtml(word, visible)}
       ${related.length ? `<div class="related"><h2>一起记</h2><div class="rel">${related.map((item) => `
-        <button type="button" data-jump="${esc(item.id)}"><b>${item.ruby ? yomiHtml(item.ruby, visible) : esc(item.word)}</b><span>${esc(item.gloss)}</span></button>
+        <div class="chip">
+          <button type="button" class="chip-word" data-jump="${esc(item.id)}"><b>${item.ruby ? yomiHtml(item.ruby, visible) : esc(item.word)}</b></button>
+          ${speakerButton(item, "word")}
+          <button type="button" class="chip-gloss" data-jump="${esc(item.id)}"><span>${esc(item.gloss)}</span></button>
+        </div>
       `).join("")}</div></div>` : ""}
       ${groups.length ? `<div class="related"><h2>对比组</h2><div class="rel">${groups.map((group) => `
         <button type="button" data-group="${esc(group.id)}"><b>${group.titleRuby ? yomiHtml(group.titleRuby, visible) : esc(group.title)}</b><span>整组一起看</span></button>
       `).join("")}</div></div>` : ""}
       <div class="status-row">
         <button type="button" data-set="known" class="${status === "known" ? "is-on" : ""}">认识了</button>
-        <button type="button" data-set="learning" class="${status === "learning" ? "is-on" : ""}">学习中</button>
-        <button type="button" data-set="later" class="${status === "later" ? "is-on" : ""}">以后</button>
-        <button type="button" data-set="">清除标记</button>
+        <button type="button" data-set="learning" class="${status === "learning" ? "is-on" : ""}">加入生词本</button>
       </div>
       <div class="card-nav">
         <button type="button" class="btn" data-move="-1" ${pos <= 0 ? "disabled" : ""}>上一个</button>
@@ -298,9 +349,7 @@ function renderStudy() {
       render();
     });
   });
-  app.querySelectorAll("[data-say]").forEach((button) => {
-    button.addEventListener("click", () => say(word, button.dataset.say));
-  });
+  bindSpeakers();
   app.querySelectorAll("[data-jump]").forEach((button) => {
     button.addEventListener("click", () => jumpTo(button.dataset.jump));
   });
@@ -308,7 +357,7 @@ function renderStudy() {
     button.addEventListener("click", () => openGroup(button.dataset.group));
   });
   app.querySelectorAll("[data-set]").forEach((button) => {
-    button.addEventListener("click", () => setStatus(word.id, button.dataset.set));
+    button.addEventListener("click", () => markAndAdvance(word.id, button.dataset.set));
   });
   app.querySelectorAll("[data-move]").forEach((button) => {
     button.addEventListener("click", () => move(Number(button.dataset.move)));
@@ -348,11 +397,31 @@ function move(delta) {
   render();
 }
 
-function setStatus(id, status) {
+function cardRows() {
+  if (state.view === "groups" && state.groupId) {
+    const group = state.data.groupById.get(state.groupId);
+    return group ? group.wordIds.map(wordById).filter(Boolean) : [];
+  }
+  return filtered();
+}
+
+function markAndAdvance(id, status) {
+  if (status !== "known" && status !== "learning") return;
+  if (Date.now() < state.markLockUntil) return;
+  const before = cardRows();
+  if (!before.length) return;
+  const index = Math.min(Math.max(state.index, 0), before.length - 1);
+  if (!before[index] || before[index].id !== id) return;
   const progress = loadProgress();
-  if (!status) delete progress[id];
-  else progress[id] = status;
-  saveProgress(progress);
+  progress[id] = status;
+  try {
+    saveProgress(progress);
+  } catch {
+    return;
+  }
+  state.markLockUntil = Date.now() + 400;
+  state.index = SeikatsuProgress.nextIndexAfterMark(before, index, id, cardRows());
+  state.revealed = false;
   render();
 }
 
@@ -368,14 +437,20 @@ function renderList() {
   app.innerHTML = `
     <div class="list">
       ${shown.map((word) => `
-        <button type="button" class="row" data-open="${esc(word.id)}">
-          <span class="rank">#${word.rank}</span>
-          <span class="w">${word.ruby ? yomiHtml(word.ruby, readingVisible("list")) : esc(word.word)}</span>
-          <span class="g">${esc(word.gloss)}</span>
-          <span class="tags">${esc(word.goshu)}${word.englishLoan ? " · 英语读音" : ""}${progress[word.id] ? " · " + labelStatus(progress[word.id]) : ""}</span>
-        </button>`).join("")}
+        <div class="row">
+          <button type="button" class="row-word" data-open="${esc(word.id)}">
+            <span class="rank">#${word.rank}</span>
+            <span class="w">${word.ruby ? yomiHtml(word.ruby, readingVisible("list")) : esc(word.word)}</span>
+          </button>
+          ${speakerButton(word, "word")}
+          <button type="button" class="row-meta" data-open="${esc(word.id)}">
+            <span class="g">${esc(word.gloss)}</span>
+            <span class="tags">${esc(word.goshu)}${word.englishLoan ? " · 英语读音" : ""}${progress[word.id] ? " · " + labelStatus(progress[word.id]) : ""}</span>
+          </button>
+        </div>`).join("")}
     </div>
     ${shown.length < rows.length ? `<p><button type="button" class="btn" id="more">再显示 80 个（还有 ${rows.length - shown.length}）</button></p>` : ""}`;
+  bindSpeakers();
   app.querySelectorAll("[data-open]").forEach((button) => {
     button.addEventListener("click", () => jumpTo(button.dataset.open));
   });
@@ -386,7 +461,7 @@ function renderList() {
 }
 
 function labelStatus(status) {
-  return { known: "认识了", learning: "学习中", later: "以后" }[status] || "";
+  return { known: "认识了", learning: "生词本", later: "以后" }[status] || "";
 }
 
 function renderGroups() {
@@ -408,11 +483,14 @@ function renderGroups() {
           <p class="note">${group.noteRuby ? yomiHtml(group.noteRuby, readingVisible("card")) : esc(group.note || "")}</p>
           <div class="member-row">
             ${members.map((word) => `
-              <button type="button" data-focus="${esc(word.id)}" class="${word.id === current.id ? "is-on" : ""}">
-                <b>${word.ruby ? yomiHtml(word.ruby, readingVisible("card")) : esc(word.word)}</b>
-              </button>`).join("")}
+              <div class="member ${word.id === current.id ? "is-on" : ""}">
+                <button type="button" data-focus="${esc(word.id)}">
+                  <b>${word.ruby ? yomiHtml(word.ruby, readingVisible("card")) : esc(word.word)}</b>
+                </button>
+                ${speakerButton(word, "word")}
+              </div>`).join("")}
           </div>
-          <button type="button" class="btn primary" id="play-group">按顺序读这一组</button>
+          <button type="button" class="btn primary" id="play-group">按顺序慢读这一组</button>
         </section>
         ${cardHtml(current, members)}`;
       $("back-groups").addEventListener("click", () => {
@@ -452,9 +530,7 @@ function wireCard(word, rows) {
       render();
     });
   });
-  app.querySelectorAll("[data-say]").forEach((button) => {
-    button.addEventListener("click", () => say(word, button.dataset.say));
-  });
+  bindSpeakers();
   app.querySelectorAll("[data-jump]").forEach((button) => {
     button.addEventListener("click", () => jumpTo(button.dataset.jump));
   });
@@ -462,7 +538,7 @@ function wireCard(word, rows) {
     button.addEventListener("click", () => openGroup(button.dataset.group));
   });
   app.querySelectorAll("[data-set]").forEach((button) => {
-    button.addEventListener("click", () => setStatus(word.id, button.dataset.set));
+    button.addEventListener("click", () => markAndAdvance(word.id, button.dataset.set));
   });
   app.querySelectorAll("[data-move]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -479,22 +555,24 @@ function playGroup(members) {
   if (!synth) return;
   const token = ++speechSession.token;
   clearSpeechTimers();
-  synth.cancel();
-  let delay = 50;
+  const queue = [];
   members.forEach((word) => {
-    for (const kind of ["word", "sentence"]) {
-      const plan = SeikatsuSpeech.speechPlan(word, kind);
-      const wait = delay;
-      const timer = window.setTimeout(() => {
-        if (token !== speechSession.token) return;
-        const utter = new SpeechSynthesisUtterance(plan.text);
-        SeikatsuSpeech.prepareUtterance(utter, plan.rate, synth.getVoices());
-        synth.speak(utter);
-      }, wait);
-      speechSession.timers.push(timer);
-      delay += kind === "word" ? 900 : 2200;
-    }
+    queue.push(SeikatsuSpeech.speechPlan(word, "word"));
+    queue.push(SeikatsuSpeech.speechPlan(word, "sentence"));
   });
+  const step = () => {
+    if (token !== speechSession.token || !queue.length) return;
+    const plan = queue.shift();
+    const utter = new SpeechSynthesisUtterance(plan.text);
+    SeikatsuSpeech.prepareUtterance(utter, SeikatsuSpeech.SLOW_RATE, synth.getVoices());
+    utter.onend = () => { if (token === speechSession.token) step(); };
+    utter.onerror = () => { if (token === speechSession.token) step(); };
+    synth.speak(utter);
+  };
+  const interrupted = Boolean(synth.speaking || synth.pending);
+  if (interrupted) synth.cancel();
+  const timer = window.setTimeout(step, interrupted ? 50 : 0);
+  speechSession.timers.push(timer);
 }
 
 function openGroup(id) {
@@ -555,7 +633,7 @@ function renderQuiz() {
     app.innerHTML = `
       <article class="card quiz-card quiz-feedback">
         <span class="pill ${calm ? "" : "miss"}">${esc(label)}</span>
-        ${word ? `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, true)}</h2><p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, true)}</p><p class="zh">${esc(word.example.zh)}</p></div>` : ""}
+        ${word ? `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, true)}${speakerButton(word, "word")}</h2><p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, true)}${speakerButton(word, "sentence")}</p><p class="zh">${esc(word.example.zh)}</p></div>` : ""}
         ${quiz.feedback.response ? `<p class="note">你的回答：${esc(quiz.feedback.response)}</p>` : ""}
         <p class="note">${esc(scheduleLine(quiz.feedback))}</p>
         <button type="button" class="btn primary" id="quiz-next">${quiz.session && quiz.session.index < quiz.session.tasks.length ? "下一题" : "今天先到这里"}</button>
@@ -564,6 +642,7 @@ function renderQuiz() {
       SeikatsuQuiz.saveQuiz(SeikatsuQuiz.clearFeedback(quiz), store);
       render();
     });
+    bindSpeakers();
     return;
   }
 
@@ -600,18 +679,11 @@ function renderQuiz() {
   app.innerHTML = `
     <article class="card quiz-card">
       <p class="note">${esc(position)} · ${esc(prompt)}</p>
-      ${task.kind === "listening" && !draft.revealed && !draft.fallback ? "" : `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, task.kind === "listening" ? draft.revealed : visible)}</h2>`}
-      ${task.kind === "teach" ? `<p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, visible)}</p><p class="zh">${esc(word.example.zh)}</p></div>
-        <div class="audio-row">
-          <button type="button" class="btn primary" data-say="word">读单词</button>
-          <button type="button" class="btn" data-say="word-slow">慢一点</button>
-          <button type="button" class="btn" data-say="sentence">读例句</button>
-          <button type="button" class="btn" data-say="sentence-slow">例句慢读</button>
-        </div>` : ""}
+      ${task.kind === "listening" && !draft.revealed && !draft.fallback ? "" : `<h2 class="headword quiz-prompt">${yomiHtml(word.ruby, task.kind === "listening" ? draft.revealed : visible)}${speakerButton(word, "word")}</h2>`}
+      ${task.kind === "teach" ? `<p class="gloss">${esc(word.gloss)}</p><div class="example"><p class="ja">${yomiHtml(word.example.ruby, visible)}${speakerButton(word, "sentence")}</p><p class="zh">${esc(word.example.zh)}</p></div>` : ""}
       ${task.kind === "listening" && !draft.fallback ? `<div class="listening-stage">
-        <button type="button" class="btn primary" id="quiz-play">播放</button>
-        <button type="button" class="btn" id="quiz-slow" ${draft.plays ? "" : "hidden"}>慢速听</button>
-        <p class="note" id="quiz-audio-note">${heard ? "可以作答了。" : "播放结束后才能选择。"}</p>
+        <button type="button" class="speaker" id="quiz-play" aria-label="${heard ? "再听一次，这次算辅助" : "慢读这道题，不显示日语"}" title="${heard ? "再听一次，这次算辅助" : "慢读这道题，不显示日语"}">${SPEAKER_ICON}</button>
+        <p class="note" id="quiz-audio-note">${heard ? "可以作答了。再听一次算辅助。" : "播放结束后才能选择。"}</p>
       </div>` : ""}
       ${task.kind === "recall" && !draft.fallback ? `<form class="answer-form" id="quiz-recall">
         <input id="quiz-text" maxlength="40" autocomplete="off" placeholder="一个简短的中文意思" value="${esc(draft.text)}">
@@ -639,9 +711,7 @@ function renderQuiz() {
     state.quizHeard = "";
     render();
   };
-  app.querySelectorAll("[data-say]").forEach((button) => {
-    button.addEventListener("click", () => say(word, button.dataset.say));
-  });
+  bindSpeakers();
   $("quiz-teach")?.addEventListener("click", () => finish({ correct: null }));
   $("quiz-unknown")?.addEventListener("click", () => finish({ correct: false, response: draft.text }));
   $("quiz-skip")?.addEventListener("click", () => finish({ correct: null, assisted: false }));
@@ -663,25 +733,24 @@ function renderQuiz() {
       finish({ correct: index === choice.correctIndex, kind: "choice", response: choice.options[index] });
     });
   });
-  const playLesson = (rate) => {
-    const nextDraft = persistDraft({ plays: draft.plays + 1, slow: draft.slow || rate < 1 });
+  const playLesson = () => {
+    const nextDraft = persistDraft({ plays: draft.plays + 1, slow: draft.slow });
     draft.plays = nextDraft.plays;
     draft.slow = nextDraft.slow;
     const note = $("quiz-audio-note");
     if (note) note.textContent = "正在播放…";
-    playUtterance(word.kana, rate, (status) => {
+    playUtterance(word.kana, SeikatsuSpeech.SLOW_RATE, (status) => {
       if (status !== "end") {
         if (note) note.textContent = "播放没有成功。可以跳过，不算答错。";
         return;
       }
-      playUtterance(word.example.ja, rate, () => {
+      playUtterance(word.example.ja, SeikatsuSpeech.SLOW_RATE, () => {
         state.quizHeard = task.id;
         render();
       });
     });
   };
-  $("quiz-play")?.addEventListener("click", () => playLesson(SeikatsuSpeech.NORMAL_RATE));
-  $("quiz-slow")?.addEventListener("click", () => playLesson(SeikatsuSpeech.SLOW_RATE));
+  $("quiz-play")?.addEventListener("click", () => playLesson());
 }
 
 function renderAbout() {
@@ -705,10 +774,13 @@ function renderAbout() {
       <p>读音写在对应词的正上方。有汉字时，罗马字在最上一层，平假名在中间，整词对齐，今日不会拆成两个字的字典音。假名和片假名只在上方标罗马字，コーヒー是 koohii。词和词之间会按读音长短拉开，避免盖到旁边。</p>
       <p>罗马字一个假名一个音：おう是 ou，おお是 oo，えい是 ei。长音符号ー重复前面的元音。促音っ把后面的辅音写两遍，学校是 gakkou；词尾的っ写成撇号，あっ是 a'。拨音ん写成 n，后面是元音或 y 时写成 n'，原因是 gen'in。助词は、へ、を读 wa、e、o。问候和固定说法里的は也读 wa：こんにちは是 konnichiwa，こんばんは是 konbanwa，では、または、実は同样。名词里的は仍是 ha，制覇是 seiha。</p>
       <p>「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。</p>
+      <p>单词和例句后面各有一个小喇叭，只按慢速 0.6 朗读。听音题的喇叭不显示日语。第一次听完再作答仍算独立作答；再听一次才算辅助。</p>
+      <h2>常见形式</h2>
+      <p>学习卡上把这个词自己的常用变化并列出来。动词列出原形、礼貌、否定、过去和て形；い形容词列出原形、否定、过去和连接；な形容词再加后面接名词的「な」。名词不硬凑活用，只列出词典里的另一种写法和必要的「する」搭配。类型来自词典标注：五段、一段、する、来る、行く、いい都按各自的规则，对不上的不猜。同音的另一个词仍是另一张卡。每个形式后面的小喇叭也是慢速 0.6。点「认识了」或「加入生词本」才会到下一个词，这些形式按钮不会跳词，也不会改检验成绩。</p>
       <h2>检验怎么学</h2>
-      <p>检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。独立答对后，下次间隔依次是 1、2、4、7、16、30 天。距离上次独立作答不到 12 小时，阶段不升，仍按当前这一档从现在重算。独立答错降一级，约 10 分钟后到期，并在这一组里插进说明和稍后重试；重试、慢读、重播、看原文和跳过都不改下次时间。每题反馈写着下次复习。到期的词会在你再次打开检验页时排到新词前面。页面存在这个浏览器里，不会到点提醒。已标「认识了」的词不再当新词，这个标记不会被测验清掉。</p>
+      <p>检验页按 Lexiday 托福词站的学习环改编：先看词、听读音，隔几张再回想中文意思；听音题先不看字。独立答对后，下次间隔依次是 1、2、4、7、16、30 天。距离上次独立作答不到 12 小时，阶段不升，仍按当前这一档从现在重算。独立答错降一级，约 10 分钟后到期，并在这一组里插进说明和稍后重试。重试、再听一次、看原文和跳过都不改下次时间。第一次听完后作答仍算独立作答。每题反馈写着下次复习。到期的词会在你再次打开检验页时排到新词前面。页面存在这个浏览器里，不会到点提醒。已标「认识了」的词不再当新词，这个标记不会被测验清掉。反馈上的「下一题」只进入下一道测验，不会改卡片标记。</p>
       <h2>进度存在哪</h2>
-      <p>认识了、学习中、以后都写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。检验队列写在 ${SeikatsuQuiz.QUIZ_KEY}，不覆盖原来的标记。读音开关存在 ${SETTINGS_KEY}。</p>
+      <p>认识了和生词本写在这个浏览器的 localStorage 里，键名是 ${PROGRESS_KEY}。生词本沿用原来的「学习中」。旧的「以后」还留着，进度筛选里可以查看。卡片上点认识了或加入生词本之后会进入下一个词。这个标记不改检验成绩。检验队列写在 ${SeikatsuQuiz.QUIZ_KEY}。读音开关存在 ${SETTINGS_KEY}。</p>
     </article>`;
 }
 
@@ -800,10 +872,13 @@ function bind() {
       event.preventDefault();
       const word = deck[state.index];
       if (word) say(word, event.shiftKey ? "sentence" : "word");
-    } else if (event.key === "1" || event.key === "2" || event.key === "3") {
-      const word = deck[state.index];
+    } else if (event.key === "1" || event.key === "2") {
+      const onCard = state.view === "study" || (state.view === "groups" && state.groupId);
+      if (!onCard) return;
+      const word = cardRows()[state.index];
       if (!word) return;
-      setStatus(word.id, { 1: "known", 2: "learning", 3: "later" }[event.key]);
+      event.preventDefault();
+      markAndAdvance(word.id, event.key === "1" ? "known" : "learning");
     }
   });
   if (window.speechSynthesis) {
@@ -828,9 +903,13 @@ async function main() {
   });
   syncControls();
   try {
-    const response = await fetch("data/vocab.json");
+    const [response, formsResponse] = await Promise.all([
+      fetch("data/vocab.json"),
+      fetch("data/forms.json"),
+    ]);
     if (!response.ok) throw new Error("找不到 data/vocab.json");
     const data = await response.json();
+    state.forms = formsResponse.ok ? await formsResponse.json() : {};
     data.byId = new Map(data.words.map((word) => [word.id, word]));
     data.groupById = new Map(data.groups.map((group) => [group.id, group]));
     state.data = data;

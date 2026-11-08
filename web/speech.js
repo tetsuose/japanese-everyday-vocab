@@ -50,14 +50,13 @@
 
   function speechPlan(word, kind) {
     const name = String(kind || "");
-    const slow = name.endsWith("slow");
     const text = name.startsWith("word")
       ? (word && (word.speak || word.kana)) || ""
       : (word && word.example && word.example.ja) || "";
     return {
       text: String(text),
-      rate: slow ? SLOW_RATE : NORMAL_RATE,
-      slow,
+      rate: SLOW_RATE,
+      slow: true,
     };
   }
 

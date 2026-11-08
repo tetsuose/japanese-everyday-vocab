@@ -96,7 +96,7 @@ async function withChrome(run) {
   }
 }
 
-test("study buttons request a slower continuous utterance and can replace it", async () => {
+test("speakers are slow, a second click cancels, and one mark advances once", async () => {
   const staticServer = spawn("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"], {
     cwd: new URL("../web", import.meta.url),
     stdio: "ignore",
@@ -107,7 +107,7 @@ test("study buttons request a slower continuous utterance and can replace it", a
       await send("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
       await send("Runtime.evaluate", {
         expression: `new Promise((resolve) => {
-          const tick = () => document.querySelector("[data-say='word-slow']") ? resolve(true) : setTimeout(tick, 50);
+          const tick = () => document.querySelector(".headword .speaker[data-say='word']") && document.querySelector(".forms .speaker") ? resolve(true) : setTimeout(tick, 50);
           tick();
         })`,
         awaitPromise: true,
@@ -164,14 +164,12 @@ test("study buttons request a slower continuous utterance and can replace it", a
           expression: `document.querySelector(${JSON.stringify(selector)}).click()`,
         });
       };
-      await click("[data-say='word']");
+      await click(".headword .speaker[data-say='word']");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      await click(".example .speaker[data-say='sentence']");
+      await new Promise((resolve) => setTimeout(resolve, 90));
+      await click(".forms .form-item:nth-child(2) .speaker");
       await new Promise((resolve) => setTimeout(resolve, 80));
-      await click("[data-say='word-slow']");
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      await click("[data-say='sentence']");
-      await new Promise((resolve) => setTimeout(resolve, 1100));
-      await click("[data-say='sentence-slow']");
-      await new Promise((resolve) => setTimeout(resolve, 1800));
 
       const logged = await send("Runtime.evaluate", {
         expression: "JSON.stringify(window.__log)",
@@ -180,24 +178,50 @@ test("study buttons request a slower continuous utterance and can replace it", a
       const events = JSON.parse(logged.result.value);
       const spoken = events.filter((event) => event.type === "speak");
       const near = (value, expected) => Math.abs(value - expected) < 0.02;
-      const word = spoken.find((event) => near(event.rate, 1) && event.text === "する");
-      const slow = spoken.find((event) => near(event.rate, 0.6) && event.text === "する");
-      assert.ok(word, JSON.stringify(spoken));
-      assert.ok(slow, JSON.stringify(spoken));
-      assert.equal(slow.lang, "ja-JP");
-      const cancelsBeforeSlow = events.filter((event) => event.type === "cancel" && event.t < slow.t);
-      assert.ok(cancelsBeforeSlow.length >= 1);
+      assert.ok(spoken.length >= 3, JSON.stringify(spoken));
+      assert.ok(spoken.every((event) => near(event.rate, 0.6)), JSON.stringify(spoken));
+      assert.equal(spoken[0].text, "する");
+      assert.equal(spoken[0].lang, "ja-JP");
+      assert.ok(spoken[1].text.startsWith("夜、"));
+      assert.equal(spoken[2].text, "します");
+      const cancels = events.filter((event) => event.type === "cancel" && event.t < spoken[1].t);
+      assert.ok(cancels.length >= 1);
 
-      const sentence = spoken.find((event) => event.text.startsWith("夜、") && near(event.rate, 1));
-      const sentenceSlow = spoken.find((event) => event.text.startsWith("夜、") && near(event.rate, 0.6));
-      assert.ok(sentence && sentenceSlow);
-      assert.equal(sentence.text, sentenceSlow.text);
-      assert.equal(sentence.text.includes("する"), true);
-      const ends = events.filter((event) => event.type === "end" && event.text === sentence.text);
-      const normalEnd = ends.find((event) => near(event.rate, 1));
-      const slowEnd = ends.find((event) => near(event.rate, 0.6));
-      assert.ok(normalEnd && slowEnd, JSON.stringify(ends));
-      assert.ok(slowEnd.duration >= normalEnd.duration * 1.5, `${slowEnd.duration} vs ${normalEnd.duration}`);
+      const marked = await send("Runtime.evaluate", {
+        expression: `(() => {
+          localStorage.setItem("seikatsu-jp-quiz-v1", "{\\"events\\":[]}");
+          const prior = JSON.parse(localStorage.getItem("seikatsu-jp-progress-v1") || "{}");
+          prior.j1578850 = "later";
+          localStorage.setItem("seikatsu-jp-progress-v1", JSON.stringify(prior));
+          const quizBefore = localStorage.getItem("seikatsu-jp-quiz-v1");
+          const id = document.querySelector(".headword .speaker").dataset.word;
+          const labels = [...document.querySelectorAll(".form-label")].map((node) => node.textContent);
+          document.querySelector("[data-set='known']").click();
+          document.querySelector("[data-set='known']").click();
+          const progress = JSON.parse(localStorage.getItem("seikatsu-jp-progress-v1"));
+          const next = document.querySelector(".headword .speaker").dataset.word;
+          return {
+            id,
+            next,
+            marked: progress[id],
+            nextStatus: progress[next] || "",
+            later: progress.j1578850,
+            quizSame: localStorage.getItem("seikatsu-jp-quiz-v1") === quizBefore,
+            buttons: [...document.querySelectorAll(".status-row button")].map((button) => button.textContent),
+            labels,
+          };
+        })()`,
+        returnByValue: true,
+      });
+      const result = marked.result.value;
+      assert.equal(result.id, "j1157170");
+      assert.notEqual(result.next, result.id);
+      assert.equal(result.marked, "known");
+      assert.equal(result.nextStatus, "");
+      assert.equal(result.later, "later");
+      assert.equal(result.quizSame, true);
+      assert.deepEqual(result.buttons, ["认识了", "加入生词本"]);
+      assert.deepEqual(result.labels, ["原形", "礼貌", "否定", "过去", "て形"]);
     });
   } finally {
     staticServer.kill("SIGKILL");

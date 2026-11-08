@@ -15,29 +15,27 @@ const word = {
   example: { ja: "夜、宿題をする。", zh: "晚上做作业。" },
 };
 
-test("slow speech is one continuous utterance, at least 1.5x as long as normal", () => {
+test("study playback is only the slow continuous rate", () => {
   assert.equal(speech.NORMAL_RATE, 1);
   assert.ok(speech.SLOW_RATE >= 0.5, "Safari keeps the previous rate when a later request drops below 0.5");
   assert.ok(speech.SLOW_RATE <= 2 / 3, "slow must be slow enough to hear on a short word");
-  const normal = speech.speechPlan(word, "word");
-  const slow = speech.speechPlan(word, "word-slow");
-  assert.equal(normal.text, "する");
-  assert.equal(slow.text, "する");
-  assert.equal(normal.text, slow.text);
-  assert.equal(slow.text.includes(" "), false);
-  assert.equal(normal.rate, speech.NORMAL_RATE);
-  assert.equal(slow.rate, speech.SLOW_RATE);
-  const durationRatio = normal.rate / slow.rate;
-  assert.ok(durationRatio >= 1.5, `duration ratio ${durationRatio}`);
+  const spoken = speech.speechPlan(word, "word");
+  const legacySlow = speech.speechPlan(word, "word-slow");
+  assert.equal(spoken.text, "する");
+  assert.equal(legacySlow.text, "する");
+  assert.equal(spoken.text.includes(" "), false);
+  assert.equal(spoken.rate, speech.SLOW_RATE);
+  assert.equal(legacySlow.rate, speech.SLOW_RATE);
+  assert.ok(speech.NORMAL_RATE / speech.SLOW_RATE >= 1.5);
 });
 
-test("sentence slow uses the whole example, not a character split", () => {
-  const normal = speech.speechPlan(word, "sentence");
-  const slow = speech.speechPlan(word, "sentence-slow");
-  assert.equal(normal.text, "夜、宿題をする。");
-  assert.equal(slow.text, normal.text);
-  assert.equal(slow.rate, speech.SLOW_RATE);
-  assert.equal(normal.rate / slow.rate >= 1.5, true);
+test("sentence playback uses the whole example at the slow rate", () => {
+  const sentence = speech.speechPlan(word, "sentence");
+  const legacy = speech.speechPlan(word, "sentence-slow");
+  assert.equal(sentence.text, "夜、宿題をする。");
+  assert.equal(legacy.text, sentence.text);
+  assert.equal(sentence.rate, speech.SLOW_RATE);
+  assert.equal(legacy.rate, speech.SLOW_RATE);
 });
 
 test("word text falls back to kana and does not invent pauses", () => {
@@ -70,9 +68,22 @@ test("rate is assigned after the voice", () => {
   ]);
 });
 
-test("progress storage key is unchanged", () => {
+test("progress storage key is unchanged and the card only offers the two marks", () => {
   const app = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
   assert.match(app, /const PROGRESS_KEY = "seikatsu-jp-progress-v1"/);
+  assert.match(app, /加入生词本/);
+  assert.match(app, /data-speak/);
+  assert.match(app, /SeikatsuSpeech\.SLOW_RATE/);
+  assert.match(app, /SeikatsuProgress\.nextIndexAfterMark/);
+  assert.match(app, /playUtterance\(word\.kana, SeikatsuSpeech\.SLOW_RATE/);
+  assert.match(app, /slow: draft\.slow/);
   assert.equal(app.includes("0.72"), false);
   assert.equal(app.includes("0.92"), false);
+  assert.equal(app.includes("慢一点"), false);
+  assert.equal(app.includes("清除标记"), false);
+  assert.equal(app.includes("word-slow"), false);
+  assert.equal(app.includes("NORMAL_RATE"), false);
+  assert.equal(app.includes("rate < 1"), false);
+  assert.equal(app.includes("data-set=\"later\""), false);
+  assert.equal(app.includes("event.key === \"3\""), false);
 });
