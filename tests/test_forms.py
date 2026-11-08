@@ -391,6 +391,31 @@ class FormParadigms(unittest.TestCase):
         ignorant_ja, ignorant_zh = line("j1530630", "nai")
         self.assertIn("并非无知", ignorant_zh)
         self.assertNotIn("并并非", ignorant_zh)
+        clear_ja, clear_zh = line("j1532410", "polite")
+        self.assertEqual(clear_ja, "この説明は明確です。")
+        self.assertIn("明确", clear_zh)
+        self.assertNotIn("を明確です", clear_ja)
+        wide_ja, wide_zh = line("j1414870", "polite")
+        self.assertEqual(wide_ja, "この値上げは大幅です。")
+        self.assertIn("幅度", wide_zh)
+        like = next(item for item in FORMS["j1277450"]["items"] if item["kind"] == "ren")
+        self.assertEqual(like["sample"]["speak"], "好きな食べ物です。")
+        self.assertNotIn("これは好きな話です", like["sample"]["speak"])
+        report_ja, report_zh = line("j1144630", "polite")
+        self.assertIn("報道によると", report_ja)
+        self.assertIn("被害者をレイプします", report_ja)
+        self.assertIn("据报道", report_zh)
+        riot_ja, _riot_zh = line("j1403080", "polite")
+        self.assertIn("町が騒動します", riot_ja)
+        ultimate = FORMS["j1230040"]
+        self.assertEqual([item["surface"] for item in ultimate["items"]], ["究極の"])
+        self.assertIn("究極の選択", ultimate["items"][0]["sample"]["speak"])
+        self.assertNotIn("します", "".join(item["surface"] for item in ultimate["items"]))
+        self.assertIn("究極する", ultimate["note"])
+        self.assertEqual(FORMS["j1135430"]["items"], [])
+        self.assertIn("显示器", FORMS["j1135430"]["note"])
+        self.assertEqual(FORMS["j1075820"]["items"], [])
+        self.assertIn("回合", FORMS["j1075820"]["note"])
 
         bare = 0
         da_items = 0
@@ -420,9 +445,26 @@ class FormParadigms(unittest.TestCase):
                     elif word["pos"] == "verb":
                         verb_items += 1
         self.assertEqual(verb_items, 0)
-        self.assertEqual(len(suru_words), 606)
-        self.assertEqual(min_rank, 2902)
+        self.assertEqual(len(suru_words), 562)
+        self.assertEqual(min_rank, 3692)
         self.assertEqual(na_items, 1)
         self.assertEqual(da_items, 0)
-        self.assertEqual(ren_items, 147)
-        self.assertEqual(bare, 1182)
+        self.assertEqual(ren_items, 0)
+        self.assertEqual(bare, 1095)
+        for word in VOCAB["words"]:
+            if word["pos"] != "na-adj":
+                continue
+            pack = FORMS.get(word["id"])
+            if not pack:
+                continue
+            for item in pack["items"]:
+                sentence = (item.get("sample") or {}).get("speak") or ""
+                surface = item.get("surface") or ""
+                if f"を{surface}" not in sentence:
+                    continue
+                rest = sentence.split(f"を{surface}", 1)[1]
+                if rest.startswith("に"):
+                    continue
+                copula = item["kind"] in {"polite", "nai", "past", "te"} and surface.endswith(("です", "じゃない", "だった", "で"))
+                bare_dict = item["kind"] == "dict" and (rest == "" or rest[:1] in "。だ、")
+                self.assertFalse(copula or bare_dict, sentence)

@@ -522,6 +522,26 @@ def _adjective_rows(kind, word, kana):
     return None
 
 
+# JMdict can mark vs on a sense this card does not teach as a verb.
+# These rows replace します / する. An empty row list leaves only the note.
+SENSE_NOT_SURU = {
+    "j1230040": {
+        "note": "这个意思是「究極の」。词典第一义也标了サ変，但没有自然的「究極する」，所以不列「します」。",
+        "rows": [
+            ("ren", "接名词", "后面接名词时用「の」。", "究極の", "きゅうきょくの"),
+        ],
+    },
+    "j1135430": {
+        "note": "这张卡的意思是显示器这个物件。监视的「モニターする」是另一个用法，这里不列「します」。",
+        "rows": [],
+    },
+    "j1075820": {
+        "note": "这张卡的意思是回合。转身的「ターンする」是另一个用法，这里不列「します」。",
+        "rows": [],
+    },
+}
+
+
 def build_pack(word, pos_tags):
     """Forms for one stored entry. None when there is nothing reliable to show."""
     kind, reason = resolve_kind(word.get("pos") or "", pos_tags)
@@ -581,6 +601,14 @@ def build_pack(word, pos_tags):
                 if key in {"masu", "polite"}:
                     item["primary"] = True
                 item = _attach_examples(item, word, key)
+                items.append(item)
+    elif kind == "suru-noun" and word.get("id") in SENSE_NOT_SURU:
+        # The stored sense is not the する verb, even when JMdict also marks vs.
+        spec = SENSE_NOT_SURU[word["id"]]
+        note = spec["note"]
+        for key, label, usage, written, new_kana in spec["rows"]:
+            item = _ruby_item(key, label, usage, written, new_kana)
+            if item:
                 items.append(item)
     elif kind == "suru-noun":
         if kana and surface and not surface.endswith("する") and not kana.endswith("する"):

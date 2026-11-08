@@ -140,6 +140,7 @@ HAND = {
     ("j1105000", "nai"): ("中身よりビジュアルじゃない。", "并不只是看外观。"),
     ("j1425050", "nai"): ("この説明は中途半端じゃない。", "这个说明并不含糊。"),
     ("j1317520", "nai"): ("彼は焼けじゃない。", "他并不是自暴自弃。"),
+    ("j1230040", "ren"): ("究極の選択を迫られました。", "被迫做了终极选择。"),
     ("j1007720", "suru"): ("部屋をちゃんとする。", "把房间收拾好。"),
     ("j1594400", "suru"): ("ねじをしっかりする。", "把螺丝拧紧。"),
     ("j1013050", "suru"): ("温泉でゆっくりする。", "在温泉慢慢放松。"),
@@ -515,6 +516,10 @@ def find_scene(word, pack, texts=None):
         if prefix and head and head in prefix:
             continue
         if prefix:
+            # 理由を明確です glues an object onto a copula. A な adjective
+            # keeps を only in the original adverbial （明確にする）.
+            if (word.get("pos") or "") == "na-adj":
+                return None
             return {
                 "mode": "object",
                 "prefix": prefix,
@@ -1323,6 +1328,23 @@ def _from_genitive(word, item, sense, texts):
     return None
 
 
+def _object_copula(ja, surface, pos, kind):
+    """を明確です is the object of a verb, pasted onto です.
+
+    水を沢山飲む and 理由を明確にする stay. Those are not copulas.
+    """
+    if pos != "na-adj" or not surface or f"を{surface}" not in (ja or ""):
+        return False
+    rest = ja.split(f"を{surface}", 1)[1]
+    if rest.startswith("に"):
+        return False
+    if kind in {"polite", "nai", "past", "te"} and surface.endswith(("です", "じゃない", "だった", "で")):
+        return True
+    if kind == "dict" and (rest == "" or rest[:1] in "。だ、"):
+        return True
+    return False
+
+
 def _bare_template(ja, item):
     """今日は大です and これは大な話です name no real situation."""
     surface = item.get("surface") or ""
@@ -1363,7 +1385,7 @@ def plan_inflection(word, item, texts, scene):
         if fresh and _accept(fresh[0], fresh[1], item, _aff_zh_from_texts(texts)):
             planned = (fresh[0], fresh[1], "fresh")
     # A real scene stays. The bare template gives way to this word's argument.
-    if planned and not _bare_template(planned[0], item):
+    if planned and not _bare_template(planned[0], item) and not _object_copula(planned[0], item.get("surface") or "", pos, item.get("kind") or ""):
         return planned
     if item.get("kind") in {"ren", "polite", "dict", "nai", "past", "suru", "masu", "te"}:
         framed = framed_clause(word.get("word") or "", pos, item.get("kind") or "", item.get("surface") or "", sense)
@@ -1487,7 +1509,7 @@ def _attach(word, item, planned):
             SKIPS[-1]["zh"] = zh
 
 
-def _stale(item):
+def _stale(word, item):
     """Scene and fresh lines from the shared tails are rewritten. Checked lines stay."""
     sample = item.get("sample")
     if not sample or sample.get("source") not in {"scene", "fresh"}:
@@ -1509,6 +1531,8 @@ def _stale(item):
         return True
     # これは大な話です replaces the word with a dummy noun.
     if ja.startswith("これは") and ja.endswith("な話です。"):
+        return True
+    if _object_copula(ja, surface, (word or {}).get("pos") or "", item.get("kind") or ""):
         return True
     # 我以为昨天会下雨了 puts 了 on the thought.
     if ja == "昨日は雨だと思った。" and zh.endswith("了。"):
@@ -1532,7 +1556,7 @@ def cover_pack(word, pack):
         return pack
     items = pack.get("items") or []
     for item in items:
-        if _stale(item):
+        if _stale(word, item):
             item.pop("sample", None)
     texts = _candidate_texts(word, pack)
     scene = find_scene(word, pack, texts)

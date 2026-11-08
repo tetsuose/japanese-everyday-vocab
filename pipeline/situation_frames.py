@@ -858,6 +858,9 @@ def framed_clause(word, pos, kind, surface, sense):
         if surface in ren_ja and len(ren_ja) <= 80 and ren_zh and len(ren_zh) <= 70:
             return ren_ja, _period(ren_zh)
         return None
+    # A ren-only frame must not invent 今日は好きです for the other rows.
+    if not frame.get("zh"):
+        return None
     if kind not in {"masu", "polite", "dict", "suru", "nai", "ta", "past", "te"}:
         return None
     if frame["particle"]:

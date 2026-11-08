@@ -144,7 +144,7 @@ class CompareTable(unittest.TestCase):
         self.assertIn('data-view="compare"', html)
         self.assertIn("对照", html)
         self.assertIn("function renderCompare", app)
-        self.assertIn("data/compare.json?v=20261108-sense4", app)
+        self.assertIn("data/compare.json?v=20261108-sense5", app)
         self.assertIn("seikatsu-jp-progress-v1", app)
         self.assertIn("const SLOW_RATE = 0.6", speech)
         self.assertIn("speak(button.dataset.speak, SeikatsuSpeech.SLOW_RATE)", app)
