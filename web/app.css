@@ -142,46 +142,51 @@ input[type="search"], select {
   white-space: nowrap;
 }
 
-.tag.alt-write {
+.alt-writes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+}
+.alt-write {
   display: inline-flex;
   align-items: flex-end;
   flex-wrap: nowrap;
-  gap: 0.35em;
+  gap: 0.45em;
   max-width: 100%;
-  vertical-align: middle;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  color: var(--ink);
+  white-space: nowrap;
 }
-
-.tag.alt-write .alt-label,
-.tag.alt-write .alt-body {
-  font-size: 12px;
-  line-height: 1.2;
+.alt-write .alt-label,
+.alt-write .alt-body,
+.alt-write .plain,
+.alt-write .yomi .base,
+.alt-write .yomi .roma,
+.alt-write .yomi .kana {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.15;
 }
-
-.tag.alt-write .alt-body {
+.alt-write .alt-label { color: var(--muted); white-space: nowrap; }
+.alt-write .alt-body {
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: flex-end;
   white-space: nowrap;
 }
-
-.tag.alt-write .yomi {
+.alt-write .yomi {
   flex: 0 0 auto;
   max-width: none;
-  margin: 0 0.03em;
+  margin: 0 0.04em;
 }
-
-.tag.alt-write .yomi .base,
-.tag.alt-write .plain {
-  font-size: 12px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.tag.alt-write .yomi .roma,
-.tag.alt-write .yomi .kana {
-  font-size: 9px;
-  height: 1.15em;
-}
+.alt-write .yomi .base,
+.alt-write .plain { white-space: nowrap; }
+.alt-write .yomi .roma,
+.alt-write .yomi .kana { height: 1.15em; }
 
 .tag.loan { background: #f8e7df; color: #8a3b28; }
 .tag.core { background: #e7f0ea; color: var(--known); }

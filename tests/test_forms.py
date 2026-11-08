@@ -260,7 +260,30 @@ class FormParadigms(unittest.TestCase):
         self.assertGreater(sources.get("checked", 0), 40)
         self.assertLess(sources.get("checked", 0), 200)
         self.assertGreater(sources.get("predicate", 0), 100)
-        self.assertGreater(hidden_inflected, sources.get("checked", 0))
+        self.assertGreater(sources.get("scene", 0) + sources.get("fresh", 0), 8000)
+        self.assertLess(sources.get("reviewed", 0), 80)
+        self.assertGreater(hidden_inflected, 0)
+        self.assertLess(hidden_inflected, 400)
+        nai = FORMS["j1529520"]
+        by_kind = {item["kind"]: item for item in nai["items"]}
+        self.assertEqual(by_kind["nai"]["sample"]["zh"], "今天不是没有时间。")
+        self.assertEqual(by_kind["past"]["sample"]["zh"], "昨天没有时间。")
+        self.assertNotIn("了", by_kind["past"]["sample"]["zh"])
+        self.assertIn("所以", by_kind["te"]["sample"]["zh"])
+        self.assertEqual(by_kind["write"]["usage"], "同一个词的另一种写法，读音和意思不变")
+        self.assertIn("無い", by_kind["write"]["sample"]["speak"])
+        yuku = next(item for item in FORMS["j1578850"]["items"] if item["kind"] == "read")
+        self.assertIn("读音不同", yuku["usage"])
+        self.assertIn("ゆく", yuku["sample"]["speak"])
+        naru = next(item for item in FORMS["j1375610"]["items"] if item["kind"] == "nai")
+        self.assertIn("暖かくならない", naru["sample"]["speak"])
+        self.assertIn("不会", naru["sample"]["zh"])
+        kiru_te = next(item for item in FORMS["j1384830"]["items"] if item["kind"] == "te")
+        self.assertIn("切って", kiru_te["sample"]["speak"])
+        for pack in FORMS.values():
+            for item in pack["items"]:
+                self.assertNotIn("活用", item.get("usage") or "")
+                self.assertNotIn("连用", item.get("usage") or "")
         student = FORMS["j1206900"]["items"]
         self.assertEqual([item["surface"] for item in student], ["学生です"])
         self.assertNotIn("j1371260", FORMS)

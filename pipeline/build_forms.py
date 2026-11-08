@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 
+from cover_examples import cover_pack, prepare, summarize
 from forms import build_pack
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +24,7 @@ def main():
     by_id = {entry["id"]: entry for entry in jmdict["words"]}
     packs = {}
     omitted = []
+    prepare(vocab["words"])
     for word in vocab["words"]:
         entry = by_id.get(word["id"][1:])
         if not entry:
@@ -32,11 +34,14 @@ def main():
         pack = build_pack(word, tags)
         if not pack:
             continue
+        cover_pack(word, pack)
         packs[word["id"]] = pack
         if pack.get("note") and word.get("pos") == "verb":
             omitted.append((word["id"], word["word"], pack["note"]))
     OUT.write_text(json.dumps(packs, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    report = summarize(packs)
     print(f"wrote {OUT} entries {len(packs)} bytes {OUT.stat().st_size}")
+    print("coverage", json.dumps(report, ensure_ascii=False))
     print("verb notes", len(omitted))
     for row in omitted:
         print(" ", " ".join(row))

@@ -67,7 +67,7 @@ def resolve_kind(vocab_pos, pos_tags):
         return "suru-noun", ""
     if skipped and not found:
         return None, "这类变化不固定，这里不列变形。"
-    return None, "词典对这个词给出的活用类型不止一种，这里不选一套。"
+    return None, "词典里这个词的变化方式不止一种，这里先不选。"
 
 
 def apply_stem(word, kana, new_kana):
@@ -175,7 +175,27 @@ def _sentence_sample(item, sentence, zh):
     if gaps or "".join(segment.get("t", "") for segment in segments) != sentence:
         return item
     surface = item["surface"]
-    start = sentence.find(surface)
+    boundaries = {0}
+    cursor = 0
+    for segment in segments:
+        cursor += len(segment.get("t") or "")
+        boundaries.add(cursor)
+    start = -1
+    partial = -1
+    search = 0
+    while True:
+        found = sentence.find(surface, search)
+        if found < 0:
+            break
+        end_at = found + len(surface)
+        if found in boundaries and end_at in boundaries:
+            start = found
+            break
+        if partial < 0 and found in boundaries:
+            partial = found
+        search = found + 1
+    if start < 0:
+        start = partial if partial >= 0 else sentence.find(surface)
     if start < 0:
         return item
     end = start + len(surface)
@@ -188,7 +208,15 @@ def _sentence_sample(item, sentence, zh):
         if seg_end <= start or cursor >= end:
             merged.append(segment)
         elif not replaced:
-            merged.extend(item["ruby"])
+            if cursor == start and seg_end == end:
+                merged.extend(item["ruby"])
+            else:
+                # The form shares a MeCab token with a neighboring kana, often っ.
+                if start > cursor:
+                    merged.append({"t": text[: start - cursor]})
+                merged.extend(item["ruby"])
+                if seg_end > end:
+                    merged.append({"t": text[end - cursor:]})
             replaced = True
         cursor = seg_end
     if not replaced:
@@ -336,14 +364,14 @@ def _writing_items(word):
         if not alt or alt in seen:
             continue
         seen.add(alt)
-        item = _ruby_item("write", "书写", "同一个词的另一种汉字，不是活用", alt, word["kana"])
+        item = _ruby_item("write", "书写", "同一个词的另一种写法，读音和意思不变", alt, word["kana"])
         if item:
             items.append(item)
     for alt in word.get("kanaAlt") or []:
         if not alt or alt in seen or alt == word.get("kana"):
             continue
         seen.add(alt)
-        item = _ruby_item("read", "也读", "同一个词的另一种读法，不是别的词", alt, alt)
+        item = _ruby_item("read", "也读", "同一个词，也可以这样读。意思不变，读音不同", alt, alt)
         if item:
             items.append(item)
     return items
@@ -467,7 +495,7 @@ def _adjective_rows(kind, word, kana):
         return [
             ("polite", "礼貌", "开口加です，不加ます", word + "です", kana + "です", ""),
             ("dict", "原形", "词典里的基本形", word, kana, ""),
-            ("ren", "连体", "后面接名词时加な", apply_stem(word, kana, kana + "な"), kana + "な", ""),
+            ("ren", "接名词", "后面接名词的时候用这个", apply_stem(word, kana, kana + "な"), kana + "な", ""),
             ("nai", "否定", "口语里说「じゃない」", apply_stem(word, kana, kana + "じゃない"), kana + "じゃない", ""),
             ("past", "过去", "过去用だった", apply_stem(word, kana, kana + "だった"), kana + "だった", ""),
             ("te", "连接", "连接后面用で", apply_stem(word, kana, kana + "で"), kana + "で", ""),
@@ -485,7 +513,7 @@ def build_pack(word, pos_tags):
     if kind in VERB_CLASS:
         rows = _verb_items(kind, word, kana)
         if rows is None:
-            note = "读音和词典标的活用类型对不上，这里不猜。"
+            note = "读音和词典标的变化方式对不上，这里不猜。"
         else:
             if kind == "vs-s":
                 note = "这种「する」的否定有「さない」和「しない」两种，这里不替你选。"

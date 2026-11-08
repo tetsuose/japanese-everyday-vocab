@@ -161,6 +161,13 @@ function measureExpression() {
         sentence: Boolean(document.querySelector(".example .speaker")),
         form: document.querySelectorAll(".forms .speaker[data-speak]").length,
       },
+      style: alt ? {
+        bg: getComputedStyle(alt).backgroundColor,
+        radius: getComputedStyle(alt).borderRadius,
+        wrap: getComputedStyle(alt).flexWrap,
+        inMeta: Boolean(alt.closest(".meta-row")),
+        siblingRadius: sibling ? getComputedStyle(sibling).borderRadius : "",
+      } : null,
       buttons,
     };
   })()`;
@@ -172,13 +179,14 @@ function assertGeometry(data, viewport) {
   assert.deepEqual(data.romas, ["na", "i"]);
   assert.deepEqual(data.kanas, ["な", ""]);
   assert.ok(data.word.includes("ない"), data.word);
-  const fonts = [data.font.label, ...data.font.bases, data.font.sibling];
-  for (const size of fonts) assert.ok(Math.abs(size - 12) < 0.2, `${viewport} body ${size}`);
-  assert.equal(new Set(data.font.romas).size, 1);
-  assert.equal(new Set(data.font.kanas).size, 1);
-  assert.ok(data.font.romas[0] < 11, data.font.romas[0]);
-  assert.ok(data.font.kanas[0] < 11, data.font.kanas[0]);
-  assert.ok(Math.abs(data.font.romas[0] - data.font.kanas[0]) < 0.2);
+  const same = [data.font.label, ...data.font.bases, ...data.font.romas, ...data.font.kanas];
+  for (const size of same) assert.ok(Math.abs(size - 14) < 0.2, `${viewport} alt ${size}`);
+  assert.ok(Math.abs(data.font.sibling - 12) < 0.2, `${viewport} tag ${data.font.sibling}`);
+  assert.equal(data.style.inMeta, false);
+  assert.equal(data.style.wrap, "nowrap");
+  assert.equal(data.style.radius, "0px");
+  assert.ok(data.style.bg === "rgba(0, 0, 0, 0)" || data.style.bg === "transparent", data.style.bg);
+  assert.equal(data.style.siblingRadius, "999px");
   assert.ok(data.font.head > 40, `${viewport} head ${data.font.head}`);
   assert.ok(Math.abs(data.font.example - 22) < 0.2, data.font.example);
   assert.ok(Math.abs(data.font.form - 22) < 0.2, data.font.form);
@@ -286,11 +294,29 @@ test("ない alternate writing matches the metadata size on desktop and a 390px 
         if (viewport.name === "desktop") assert.ok(data.font.head >= 80, data.font.head);
         if (viewport.name === "narrow" || viewport.name === "wrap") assert.ok(data.font.head <= 52 && data.font.head >= 47, data.font.head);
         if (viewport.name === "wrap") {
-          assert.ok(data.box.meta.height > data.box.alt.height + 4, data.box.meta.height);
-          assert.ok(data.box.alt.height < 50, data.box.alt.height);
+          assert.equal(data.rects.alt, 1);
+          assert.ok(data.box.alt.width < viewport.width - 24, data.box.alt.width);
+          assert.ok(data.box.alt.height < 70 && data.box.alt.height > 36, data.box.alt.height);
         }
         await captureCard(viewport.file);
-        shots.push({ name: viewport.name, font: data.font, overflow: data.overflow, box: data.box });
+        if (viewport.name === "desktop" || viewport.name === "narrow") {
+          const crop = await send("Runtime.evaluate", {
+            expression: `(() => {
+              const alt = document.querySelector(".alt-write");
+              alt.scrollIntoView({ block: "center" });
+              const r = alt.getBoundingClientRect();
+              const pad = 8;
+              return { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - pad), width: Math.min(r.width + pad * 2, ${viewport.width} - Math.max(0, r.x - pad)), height: r.height + pad * 2 };
+            })()`,
+            returnByValue: true,
+          });
+          const tight = await send("Page.captureScreenshot", { format: "png", clip: { ...crop.result.value, scale: 1 } });
+          const tightFile = viewport.name === "desktop"
+            ? "/opt/cursor/artifacts/alt-write-after-desktop.png"
+            : "/opt/cursor/artifacts/alt-write-after-mobile.png";
+          writeFileSync(tightFile, Buffer.from(tight.data, "base64"));
+        }
+        shots.push({ name: viewport.name, font: data.font, overflow: data.overflow, box: data.box, style: data.style });
       }
 
       async function openQuery(query, ready) {
@@ -368,8 +394,8 @@ test("ない alternate writing matches the metadata size on desktop and a 390px 
       assert.ok(card.teSample.includes("猫が部屋にいて"));
       assert.ok(card.example.includes("います"));
       assert.notEqual(card.teZh, "桌上有书，所以能看。");
-      assert.equal(card.altLabel, 12);
-      assert.equal(card.altBase, 12);
+      assert.equal(card.altLabel, 14);
+      assert.equal(card.altBase, 14);
       assert.ok(card.buttons.includes("认识了") && card.buttons.includes("加入生词本"));
       await shoot("/opt/cursor/artifacts/contrast-desktop-iru.png", 1500);
 
