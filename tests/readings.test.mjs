@@ -28,7 +28,7 @@ test("study settings default to showing readings and keep the progress key", () 
 
 test("every headword, example, and group keeps its surface and a reading", () => {
   assert.equal(data.words.length, 8000);
-  assert.equal(data.groups.length, 88);
+  assert.equal(data.groups.length, 91);
   assert.equal(data.meta.coreSize, 3000);
   assert.ok(data.meta.reading);
   const ids = new Set();
@@ -65,6 +65,20 @@ test("every headword, example, and group keeps its surface and a reading", () =>
     assert.equal(surface(group.titleRuby), group.title);
     assert.equal(surface(group.noteRuby), group.note || "");
     if (KANA.test(group.title)) assert.ok(group.titleRomaji);
+    for (const line of group.lines || []) {
+      assert.equal(surface(line.ruby), line.ja);
+      assert.equal(bareKanji(line.ruby).length, 0);
+      assert.equal(KANJI.test(line.speak || ""), false);
+    }
+    for (const phrase of group.phrases || []) {
+      assert.equal(surface(phrase.ruby), phrase.word);
+      assert.equal(bareKanji(phrase.ruby).length, 0);
+      assert.equal(surface(phrase.example.ruby), phrase.example.ja);
+      assert.equal(bareKanji(phrase.example.ruby).length, 0);
+      assert.equal(surface(phrase.plain.ruby), phrase.plain.ja);
+      assert.equal(bareKanji(phrase.plain.ruby).length, 0);
+      if (phrase.note) assert.equal(surface(phrase.noteRuby), phrase.note);
+    }
   }
 });
 

@@ -52,7 +52,7 @@
     const name = String(kind || "");
     const text = name.startsWith("word")
       ? (word && (word.speak || word.kana)) || ""
-      : (word && word.example && word.example.ja) || "";
+      : (word && word.example && (word.example.speak || word.example.ja)) || "";
     return {
       text: String(text),
       rate: SLOW_RATE,

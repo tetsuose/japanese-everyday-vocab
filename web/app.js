@@ -79,11 +79,16 @@ function matchesQuery(word, q) {
   return blob.includes(q);
 }
 
+function groupMembers(group) {
+  if (!group) return [];
+  if (group.phrases && group.phrases.length >= 2) return group.phrases;
+  return (group.wordIds || []).map(wordById).filter(Boolean);
+}
+
 function activeDeck() {
   if (!state.data) return [];
   if (state.view === "groups" && state.groupId) {
-    const group = state.data.groupById.get(state.groupId);
-    return group ? group.wordIds.map(wordById).filter(Boolean) : [];
+    return groupMembers(state.data.groupById.get(state.groupId));
   }
   return filtered();
 }
@@ -239,7 +244,13 @@ const SPEAKER_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="fal
 
 function speakerButton(word, kind) {
   const sentence = word.example && word.example.ja;
+  const spoken = kind === "sentence"
+    ? ((word.example && (word.example.speak || word.example.ja)) || "")
+    : (word.speak || word.kana || word.word || "");
   const label = kind === "sentence" ? `慢读例句：${sentence || ""}` : `慢读单词：${word.word}`;
+  if (word.phrase) {
+    return `<button type="button" class="speaker" data-speak="${esc(spoken)}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button>`;
+  }
   return `<button type="button" class="speaker" data-say="${kind}" data-word="${esc(word.id)}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button>`;
 }
 
@@ -311,9 +322,21 @@ function exampleHtml(word, visible) {
       <p class="zh">${mixedHtml(sample.zh, visible)}</p>
     </div>`;
   }
+  const politeLabel = word.plain ? `<p class="form-label">礼貌</p>` : "";
   return `<div class="example">
+    ${politeLabel}
     <p class="ja">${word.example.ruby ? yomiHtml(word.example.ruby, visible) : esc(word.example.ja)}${speakerButton(word, "sentence")}</p>
     <p class="zh">${mixedHtml(word.example.zh, visible)}</p>
+  </div>`;
+}
+
+function plainHtml(word, visible) {
+  if (!word.plain) return "";
+  const label = `慢读原形：${word.plain.ja || ""}`;
+  return `<div class="example">
+    <p class="form-label">原形</p>
+    <p class="ja">${word.plain.ruby ? yomiHtml(word.plain.ruby, visible) : esc(word.plain.ja)}<button type="button" class="speaker" data-speak="${esc(word.plain.speak || "")}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button></p>
+    <p class="zh">${mixedHtml(word.plain.zh, visible)}</p>
   </div>`;
 }
 
@@ -359,11 +382,13 @@ function cardHtml(word, rows) {
     <article class="card">
       ${cardNav(pos, rows, "top")}
       <div class="meta-row">
-        <span class="tag">频率 #${word.rank}</span>
+        ${word.phrase
+          ? `<span class="tag">对比组</span>${word.posLabel ? `<span class="tag">${esc(word.posLabel)}</span>` : ""}`
+          : `<span class="tag">频率 #${word.rank}</span>
         <span class="tag ${word.rank <= state.data.meta.coreSize ? "core" : ""}">${esc(membership(word))}</span>
         <span class="tag">${esc(word.goshu)}</span>
         <span class="tag">${esc(word.posLabel || "")}</span>
-        ${word.englishLoan ? `<span class="tag loan">英语读音${word.wasei ? " · 和制" : ""}</span>` : ""}
+        ${word.englishLoan ? `<span class="tag loan">英语读音${word.wasei ? " · 和制" : ""}</span>` : ""}`}
       </div>
       ${altWriteHtml(word, visible)}
       ${headHtml(word)}
@@ -372,6 +397,7 @@ function cardHtml(word, rows) {
       <p class="gloss">${state.drill && !state.revealed ? "" : esc(word.gloss)}</p>
       ${word.note ? `<p class="note">${word.noteRuby ? yomiHtml(word.noteRuby, visible, { [word.word]: word.kana }) : mixedHtml(word.note, visible)}</p>` : ""}
       ${exampleHtml(word, visible)}
+      ${plainHtml(word, visible)}
       ${formsHtml(word, visible)}
       ${related.length ? `<div class="related"><h2>一起记</h2><div class="rel">${related.map((item) => `
         <div class="chip">
@@ -458,8 +484,7 @@ function move(delta) {
 
 function cardRows() {
   if (state.view === "groups" && state.groupId) {
-    const group = state.data.groupById.get(state.groupId);
-    return group ? group.wordIds.map(wordById).filter(Boolean) : [];
+    return groupMembers(state.data.groupById.get(state.groupId));
   }
   return filtered();
 }
@@ -529,16 +554,32 @@ function labelStatus(status) {
   return { known: "认识了", learning: "生词本", later: "以后" }[status] || "";
 }
 
+function groupLinesHtml(group) {
+  const lines = group.lines || [];
+  if (!lines.length || (state.drill && !state.revealed)) return "";
+  const visible = readingVisible("card");
+  return `<div class="group-lines">
+    <p class="form-label">各用一句</p>
+    ${lines.map((line) => {
+      const label = `慢读例句：${line.ja || ""}`;
+      return `<div class="example">
+        <p class="ja">${line.ruby ? yomiHtml(line.ruby, visible) : esc(line.ja)}<button type="button" class="speaker" data-speak="${esc(line.speak || "")}" aria-label="${esc(label)}" title="${esc(label)}">${SPEAKER_ICON}</button></p>
+        <p class="zh">${mixedHtml(line.zh, visible)}</p>
+      </div>`;
+    }).join("")}
+  </div>`;
+}
+
 function renderGroups() {
   const rows = filtered();
   renderCounts(rows);
-  const groups = state.data.groups.filter((group) => group.wordIds.length >= 2);
+  const groups = state.data.groups.filter((group) => groupMembers(group).length >= 2);
   if (state.groupId) {
     const group = state.data.groupById.get(state.groupId);
     if (!group) {
       state.groupId = null;
     } else {
-      const members = group.wordIds.map(wordById).filter(Boolean);
+      const members = groupMembers(group);
       const current = members[Math.min(state.index, members.length - 1)] || members[0];
       app.innerHTML = `
         <section class="group-study">
@@ -546,6 +587,7 @@ function renderGroups() {
           <h2>${group.titleRuby ? yomiHtml(group.titleRuby, readingVisible("card")) : esc(group.title)}</h2>
           ${state.drill && !state.revealed ? `<p class="reading"><button type="button" class="btn" data-reveal>看读音</button></p>` : ""}
           <p class="note">${group.noteRuby ? yomiHtml(group.noteRuby, readingVisible("card")) : esc(group.note || "")}</p>
+          ${groupLinesHtml(group)}
           <div class="member-row">
             ${members.map((word) => `
               <div class="member ${word.id === current.id ? "is-on" : ""}">
@@ -570,7 +612,7 @@ function renderGroups() {
           render();
         });
       });
-      $("play-group").addEventListener("click", () => playGroup(members));
+      $("play-group").addEventListener("click", () => playGroup(members, group));
       wireCard(current, members);
       return;
     }
@@ -615,15 +657,19 @@ function wireCard(word, rows) {
   });
 }
 
-function playGroup(members) {
+function playGroup(members, group) {
   const synth = window.speechSynthesis;
   if (!synth) return;
   const token = ++speechSession.token;
   clearSpeechTimers();
   const queue = [];
+  (group && group.lines || []).forEach((line) => {
+    if (line.speak) queue.push({ text: line.speak, rate: SeikatsuSpeech.SLOW_RATE, slow: true });
+  });
   members.forEach((word) => {
     queue.push(SeikatsuSpeech.speechPlan(word, "word"));
     queue.push(SeikatsuSpeech.speechPlan(word, "sentence"));
+    if (word.plain && word.plain.speak) queue.push({ text: word.plain.speak, rate: SeikatsuSpeech.SLOW_RATE, slow: true });
   });
   const step = () => {
     if (token !== speechSession.token || !queue.length) return;
@@ -864,7 +910,7 @@ function cmpStack(section) {
 function renderCompare() {
   $("counts").textContent = "";
   if (!state.compare) {
-    app.innerHTML = `<div class="panel error"><h2>对照表还没加载</h2><p>学习页不受影响。请刷新后再开「对照」。</p></div>`;
+    app.innerHTML = `<div class="panel error"><h2>数字时间还没加载</h2><p>学习页不受影响。请刷新后再开「数字时间」。</p></div>`;
     return;
   }
   const data = state.compare;
@@ -921,7 +967,7 @@ function renderAbout() {
       ${para(`${meta.frequency.combination} 语料：${meta.frequency.corpora.join("、")}。词形用 MeCab + IPAdic 归成词典形后，把同一词的概率加总，再按大小排序。只保留 JMdict 标为常见的词，所以切分错误不太会把生僻词顶上来。`)}
       <h2>语种和英语借词</h2>
       ${para("和语、汉语（音读）、外来语、混种语是根据汉字和读音估计的，不规则的词有手工校正。默认隐藏「英语读音」的外来语，例如 コーヒー、メニュー、テレビ。葡萄牙语来的パン、德语来的アルバイト不会被这层滤掉。和制英语会多一个「和制」标记，意思可能和英语不一样。")}
-      ${para(`现在这份词表：和语 ${counts["和語"] || 0}，汉语 ${counts["漢語"] || 0}，外来语 ${counts["外来語"] || 0}，混种语 ${counts["混種語"] || 0}，其中英语读音 ${counts.englishLoan || 0}。对比组 ${counts.curatedGroups || 0} 个。`)}
+      ${para(`现在这份词表：和语 ${counts["和語"] || 0}，汉语 ${counts["漢語"] || 0}，外来语 ${counts["外来語"] || 0}，混种语 ${counts["混種語"] || 0}，其中英语读音 ${counts.englishLoan || 0}。手写对比组 ${counts.curatedGroups || 0} 个，列表里还有词典反义组。`)}
       <h2>来源和许可</h2>
       ${para(meta.attribution)}
       ${para(`词典：${meta.dictionary.source}。频率：${meta.frequency.source}。`)}
@@ -932,8 +978,8 @@ function renderAbout() {
       ${para("导航上的「五十音」是假名表。每一格从左到右是罗马字、平假名、片假名，不改成上下三层。格子里的 ha、he、o 不跟着助词改成 wa、e。点格子慢读假名，语速 0.6，不是人工录音。")}
       ${para("「显示读音」关掉后，上方的假名和罗马字一起隐藏。「遮住读音」用来自测：学习卡片上的读音先盖住，点「看读音」或朗读之后再出现。词表只看「显示读音」。检验里的听音题在作答前不显示日语，这是题目要求，不是读音没标上。")}
       ${para("单词和例句后面各有一个小喇叭，只按慢速 0.6 朗读。听音题的喇叭不显示日语。第一次听完再作答仍算独立作答；再听一次才算辅助。")}
-      <h2>对照表</h2>
-      ${para("导航上的「对照」把数字、星期、月份、几号、人数、东西和岁数摆在一起看。四月读しがつ，四人读よにん，一个东西是ひとつ，一个小件是いっこ，二十岁读はたち。二十号和二十天都读はつか，二十日間读はつかかん；一天才和一号不同，读いちにち。同一页还有问时间、地点、人、怎么样，东西在哪，以及往哪个方向移动。问状态用どう，问方法用どうやって。みぎにあります是位置，みぎにまがってください是礼貌请求。这张表单独存放，不改八千词的编号、排名、认识了和检验。")}
+      <h2>数字时间</h2>
+      ${para("导航上的「数字时间」把数字、星期、月份、几号、人数、东西和岁数摆在一起看。四月读しがつ，四人读よにん，一个东西是ひとつ，一个小件是いっこ，二十岁读はたち。二十号和二十天都读はつか，二十日間读はつかかん；一天才和一号不同，读いちにち。问什么时候、哪里、谁、怎么样，东西在哪，以及往哪个方向移动，都在「对比组」里，上下都有上一个、下一个。问状态用どう，问方法用どうやって。みぎにあります是位置，みぎにまがってください是礼貌请求。数字时间单独存放，不改八千词的编号、排名、认识了和检验。")}
       <h2>常见形式</h2>
       ${para("学习卡上开口先给礼貌形：动词是ます，い形容词、な形容词和判断句是です，名词加する时说します。原形留在同一张卡上对照，频率、词条和排序不变。类型来自词典标注。同音的另一个词仍是另一张卡。喇叭只按慢速 0.6。点「认识了」或「加入生词本」才会到下一个词。")}
       ${para("每种已经展示的形式，尽量各配一句自己的例句。能沿用这张卡原来的生活场景，就改成这个形式；语法或意思套不上，就按这个词的意思另写一句。否定不是把肯定句换个标签。过去也不一律加「了」：动作做完可以说「了」，状态和形容词的过去说「昨天」或「当时」。「今天没有时间」是现在没有；「今天不是没有时间」是把「没有」再否定一次；「昨天没有时间」才是过去。书写是同一个词的另一种写法，读音和意思不变。也读是读音不同、意思不变。")}
@@ -1072,9 +1118,9 @@ async function main() {
   syncControls();
   try {
     const [response, formsResponse, compareResponse] = await Promise.all([
-      fetch("data/vocab.json"),
+      fetch("data/vocab.json?v=20261108-grp1"),
       fetch("data/forms.json?v=20261108-sense11"),
-      fetch("data/compare.json?v=20261108-wh1"),
+      fetch("data/compare.json?v=20261108-num1"),
     ]);
     if (!response.ok) throw new Error("找不到 data/vocab.json");
     const data = await response.json();

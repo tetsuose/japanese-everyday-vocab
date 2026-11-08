@@ -1,8 +1,11 @@
 import json
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "pipeline"))
+from group_lessons import LESSONS, STOCK_NOTE
 VOCAB = json.loads((ROOT / "web" / "data" / "vocab.json").read_text(encoding="utf-8"))
 OVERRIDES = json.loads((ROOT / "pipeline" / "overrides.json").read_text(encoding="utf-8"))
 GROUPS = json.loads((ROOT / "pipeline" / "curated_groups.json").read_text(encoding="utf-8"))
@@ -65,7 +68,78 @@ class ContrastEntries(unittest.TestCase):
         self.assertEqual(GROUP_BY_ID["au-meet"]["wordIds"], ["j1198180", "j1284430"])
         self.assertIn("各自卡片", GROUP_BY_ID["aru-iru"]["note"])
         self.assertEqual(VOCAB["meta"]["counts"]["words"], 8000)
-        self.assertEqual(VOCAB["meta"]["counts"]["curatedGroups"], 32)
+        self.assertEqual(VOCAB["meta"]["counts"]["curatedGroups"], 35)
+        self.assertEqual(GROUP_BY_ID["koko"]["wordIds"][0], "j1288810")
+        self.assertNotIn("j1578150", GROUP_BY_ID["koko"]["wordIds"])
+        self.assertEqual(GROUP_BY_ID["days"]["wordIds"][2], "j1579260")
+        self.assertNotIn("j1221130", GROUP_BY_ID["days"]["wordIds"])
+        self.assertEqual(GROUP_BY_ID["weight"]["wordIds"][0], "j1335750")
+        self.assertNotIn("j1589320", GROUP_BY_ID["weight"]["wordIds"])
+        self.assertIn("j1188760", GROUP_BY_ID["wh"]["wordIds"])
+        self.assertNotIn("j1268060", GROUP_BY_ID["wh"]["wordIds"])
+        self.assertEqual(GROUP_BY_ID["temp"]["wordIds"][2], "j1467720")
         spec = {group["id"]: group for group in GROUPS}
         self.assertIn("iru-homophone", spec)
         self.assertIn("au-meet", spec)
+
+    def test_phrase_groups_and_finished_antonym_cards(self):
+        stock = STOCK_NOTE
+        ask = GROUP_BY_ID["ask-wh"]
+        place = GROUP_BY_ID["side-place"]
+        direction = GROUP_BY_ID["move-dir"]
+        self.assertEqual([item["word"] for item in ask["phrases"]], ["いつ", "どこ", "だれ", "どう", "どうやって"])
+        self.assertIn("どうやって行きますか", ask["phrases"][4]["example"]["ja"])
+        self.assertIn("どうですか", ask["phrases"][3]["example"]["ja"])
+        self.assertNotIn("どうやって", ask["phrases"][3]["example"]["ja"])
+        self.assertEqual(
+            [(item["word"], item["kana"]) for item in place["phrases"]],
+            [("前", "まえ"), ("後ろ", "うしろ"), ("上", "うえ"), ("下", "した"), ("左", "ひだり"), ("右", "みぎ")],
+        )
+        self.assertEqual(place["phrases"][5]["example"]["ja"], "郵便局は駅の右にあります。")
+        self.assertEqual(
+            [item["gloss"] for item in direction["phrases"]],
+            ["向前走", "向后退", "向上走", "向下走", "向左拐", "向右拐"],
+        )
+        self.assertEqual(direction["phrases"][5]["example"]["ja"], "次の角を右に曲がってください。")
+        self.assertIn("かど", direction["phrases"][5]["example"]["speak"])
+        self.assertNotIn("かく", direction["phrases"][5]["example"]["speak"])
+        self.assertIn("にほん", ask["phrases"][3]["example"]["speak"])
+        self.assertNotIn("にっぽん", ask["phrases"][3]["example"]["speak"])
+        self.assertTrue(all("ください" in item["example"]["ja"] for item in direction["phrases"]))
+        self.assertTrue(all(item["plain"]["ja"] and item["plain"]["speak"] for item in direction["phrases"]))
+        blob = json.dumps({"ask": ask, "place": place, "direction": direction}, ensure_ascii=False)
+        self.assertNotIn("前へ", blob)
+        self.assertNotIn("右向け", blob)
+        self.assertIn("まえ", place["note"])
+        self.assertIn("みぎにあります", direction["note"])
+        self.assertIn("みぎにまがってください", direction["note"])
+        auto = [group for group in VOCAB["groups"] if not group["curated"]]
+        self.assertEqual(len(auto), 56)
+        self.assertEqual(len(LESSONS), 56)
+        self.assertEqual({group["id"] for group in auto}, set(LESSONS))
+        for group in auto:
+            self.assertNotEqual(group["note"], stock)
+            self.assertGreaterEqual(len(group["note"]), 20)
+            self.assertEqual(len(group["lines"]), 2)
+            self.assertEqual(len(group["wordIds"]), 2)
+            for line in group["lines"]:
+                self.assertEqual("".join(segment["t"] for segment in line["ruby"]), line["ja"])
+                self.assertTrue(line["zh"])
+                self.assertNotRegex(line["speak"], r"[一-龯]")
+                self.assertTrue(line["speak"])
+        for group in (ask, place, direction):
+            self.assertGreaterEqual(len(group["wordIds"]), 2)
+            for phrase in group["phrases"]:
+                self.assertTrue(phrase["phrase"])
+                self.assertNotIn("rank", phrase)
+                self.assertEqual("".join(segment["t"] for segment in phrase["example"]["ruby"]), phrase["example"]["ja"])
+                self.assertEqual("".join(segment["t"] for segment in phrase["plain"]["ruby"]), phrase["plain"]["ja"])
+                self.assertNotRegex(phrase["example"]["speak"], r"[一-龯]")
+                self.assertNotRegex(phrase["plain"]["speak"], r"[一-龯]")
+                self.assertNotRegex(phrase["speak"], r"[一-龯]")
+        self.assertNotIn(stock, json.dumps(VOCAB["groups"], ensure_ascii=False))
+        self.assertEqual(BY_ID["j1288810"]["word"], "ここ")
+        self.assertNotIn("koko", BY_ID["j1578150"]["groups"])
+        self.assertEqual(BY_ID["j1579260"]["word"], "昨日")
+        self.assertEqual(BY_ID["j1335750"]["word"], "重い")
+        self.assertIn("temp", BY_ID["j1467720"]["groups"])

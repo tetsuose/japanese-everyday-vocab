@@ -440,7 +440,7 @@ class FormParadigms(unittest.TestCase):
         self.assertIn("11848", app)
         self.assertIn("所以上一批是 11860", app)
         self.assertIn("data/forms.json?v=20261108-sense11", app)
-        self.assertIn("data/compare.json?v=20261108-wh1", app)
+        self.assertIn("data/compare.json?v=20261108-num1", app)
         lump_ja, lump_zh = line("j1161470", "polite")
         self.assertIn("料金の支払いを一括します", lump_ja)
         self.assertIn("一次性付清", lump_zh)

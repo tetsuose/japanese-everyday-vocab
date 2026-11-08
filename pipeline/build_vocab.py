@@ -995,6 +995,19 @@ def resolve_groups(words: list[dict], groups_spec: list[dict]) -> list[dict]:
                 or norm_kana(member["kana"]) in {norm_kana(word["kana"]), *[norm_kana(x) for x in word["labels"]]}
             ]
             if hits:
+                # ここ must not land on 九, and きのう must prefer 昨日 over 機能.
+                # Keep a hit only when the headword or the reading really matches.
+                member_kana = norm_kana(member["kana"])
+                strict = []
+                for word in hits:
+                    kana_ok = member_kana == norm_kana(word["kana"]) or member_kana in {
+                        norm_kana(item) for item in word.get("kanaAlt") or []
+                    }
+                    word_ok = word["word"] == member["word"] or member["word"] in (word.get("labels") or [])
+                    if kana_ok or word_ok:
+                        strict.append(word)
+                if strict:
+                    hits = strict
                 # いる matches 居る、要る and 射る. When one headword is exactly
                 # the member, keep that entry. どっち stays a reading of どちら.
                 exact = [word for word in hits if word["word"] == member["word"]]
@@ -1206,6 +1219,12 @@ def main() -> int:
                 "wordIds": [row["id"], other["id"]],
             })
     groups.extend(auto)
+    from group_lessons import apply_group_lessons
+
+    groups, lesson_gaps = apply_group_lessons(groups, rows)
+    if lesson_gaps:
+        print("group lesson gaps", len(lesson_gaps))
+        print("\n".join(lesson_gaps[:40]))
 
     group_of = defaultdict(list)
     for group in groups:
